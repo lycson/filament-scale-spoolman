@@ -2,6 +2,8 @@
 
 Rolle auflegen, kurz warten, fertig: Die Waage erkennt die Rolle an ihrem NFC-Tag, wiegt sie und trägt den Rest in [Spoolman](https://github.com/Donkie/Spoolman) ein.
 
+![Fertig aufgebaute Filamentwaage mit Auflage links und Display rechts](docs/bilder/waage.jpg)
+
 ![Drei Anzeigen der Waage: erst kalibrieren, unbekannten Tag zuordnen, Rolle gewogen](docs/bilder/anzeige.png)
 
 - **Ohne Tippen wiegen:** Das Gewicht wird von selbst gespeichert, sobald die Rolle ruhig liegt.
