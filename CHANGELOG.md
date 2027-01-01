@@ -1,23 +1,23 @@
-# Änderungen
+# Changelog
 
-Alle Versionen bauen auf der Firmware 6.7 von e2mars82 auf. Deren Änderungen stehen in [docs/spulenwerk.md](docs/spulenwerk.md#änderungen-seit-58).
+All versions are based on the firmware 6.7 by e2mars82. Its own changes are listed in [docs/spulenwerk.md](docs/spulenwerk.md#änderungen-seit-58) (German).
 
-| Version | Neu |
+| Version | What is new |
 | --- | --- |
-| **spoolman18** | Meldungen auf der Einstellungsseite sind immer sichtbar. „Uhrzeit aktualisieren“ wartet auf den Zeitserver, eine veraltete Uhrzeit bleibt nicht mehr stehen. |
-| spoolman17 | Verständlicherer Text zum Zeitserver. |
-| spoolman16 | Display, Weboberfläche und Anleitung auch auf Englisch. Die Einstellungsseite wird immer vollständig geladen. |
-| spoolman15 | Einstellige Gewichte stehen bei ganzen Gramm an der richtigen Stelle. |
-| spoolman14 | Ruhige Gewichtsanzeige ohne Flackern. Schwankungen unter 0,3 g werden nicht angezeigt, gespeichert wird der genaue Wert. |
-| spoolman13 | Installation im Browser und Updates per Knopf. Abgebrochene oder beschädigte Updates lassen die alte Version laufen. |
-| spoolman12 | Die Waage findet ihr WLAN nach einem Stromausfall selbst wieder. |
-| spoolman11 | Orange Zeile bei Störungen von WLAN, Spoolman, Wägezelle oder NFC-Leser. |
-| spoolman10 | Ohne Kalibrierung ist das Wiegen gesperrt, die Waage führt zum Kalibrieren. |
-| spoolman9 | Leichtere Ersteinrichtung, beschriftetes Menü. |
-| spoolman8 | Farbname und großes Farbfeld bei erkannter Spule. |
-| spoolman7 | Neue Spulen an der Waage anlegen. Aufgelegte Tags werden an Spoolman gemeldet. |
-| spoolman6 | PN532 mit nur vier Kabeln, ohne Reset-Leitung. |
-| spoolman4, 5 | Betrieb ohne NFC-Leser, genauere Touch-Kalibrierung. |
-| spoolman3 | Automatisches Wiegen. |
-| spoolman2 | Zwischenspeicher für Wiegungen, Menü und Zuordnen am Display. |
-| spoolman1 | Direkte Verbindung zu Spoolman. |
+| **spoolman18** | Messages on the settings page are always visible. "Update time now" waits for the time server, and an outdated time no longer stays on the page. |
+| spoolman17 | Clearer text for the time server. |
+| spoolman16 | Display, web interface and README are also available in English. The settings page always loads completely. |
+| spoolman15 | Single-digit weights are aligned correctly when showing whole grams. |
+| spoolman14 | Calm weight display without flicker. Changes below 0.3 g are not shown, the exact value is saved. |
+| spoolman13 | Installation in the browser and updates with one button. After an interrupted or damaged update, the old version keeps running. |
+| spoolman12 | The scale reconnects to Wi-Fi by itself after a power cut. |
+| spoolman11 | Orange line for problems with Wi-Fi, Spoolman, load cell or NFC reader. |
+| spoolman10 | Weighing is locked until the scale is calibrated, and the scale guides you to the calibration. |
+| spoolman9 | Easier first setup, labeled menu. |
+| spoolman8 | Color name and large color field for a recognized spool. |
+| spoolman7 | Create new spools at the scale. Placed tags are reported to Spoolman. |
+| spoolman6 | PN532 with only four wires, without a reset line. |
+| spoolman4, 5 | Works without an NFC reader, more accurate touch calibration. |
+| spoolman3 | Automatic weighing. |
+| spoolman2 | Weighings are kept when Spoolman is offline. Menu and tag assignment on the display. |
+| spoolman1 | Direct connection to Spoolman. |

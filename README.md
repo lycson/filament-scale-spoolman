@@ -1,145 +1,145 @@
-# Filamentwaage für Spoolman
+# Filament scale for Spoolman
 
-**Deutsch** · [English](README.en.md)
+**English** · [Deutsch](README.de.md)
 
-Rolle auflegen, kurz warten, fertig: Die Waage erkennt die Rolle an ihrem NFC-Tag, wiegt sie und trägt den Rest in [Spoolman](https://github.com/Donkie/Spoolman) ein.
+Place a spool, wait a moment, done: the scale recognizes the spool by its NFC tag, weighs it and saves the remaining filament in [Spoolman](https://github.com/Donkie/Spoolman).
 
-![Fertig aufgebaute Filamentwaage mit Auflage links und Display rechts](docs/bilder/waage.jpg)
+![Finished filament scale with the platform on the left and the display on the right](docs/bilder/waage.jpg)
 
-![Drei Anzeigen der Waage: erst kalibrieren, unbekannten Tag zuordnen, Rolle gewogen](docs/bilder/anzeige.png)
+![Three screens of the scale: calibrate first, assign an unknown tag, spool weighed](docs/bilder/anzeige-en.png)
 
-- **Ohne Tippen wiegen:** Das Gewicht wird von selbst gespeichert, sobald die Rolle ruhig liegt.
-- **Neue Rollen an der Waage anlegen:** unbekannten Tag auflegen und zuordnen.
-- **Keine Wiegung geht verloren:** Ist Spoolman nicht erreichbar, merkt sich die Waage den Wert und sendet ihn später.
-- **Updates ohne Kabel:** per Knopf in der Weboberfläche.
-- **Deutsch und Englisch:** jederzeit umschaltbar.
+- **Weigh without tapping:** the weight is saved by itself once the spool lies still.
+- **Add new spools at the scale:** place an unknown tag and assign it.
+- **No weighing gets lost:** if Spoolman is not reachable, the scale keeps the value and sends it later.
+- **Updates without a cable:** with one button in the web interface.
+- **English and German:** you can switch at any time.
 
-Die Firmware baut auf der [Filament-Waage von e2mars82](https://github.com/e2mars82/Filament-Waage) auf. Dort wird die Waage mit dem Server Spulenwerk genutzt. Das geht hier weiterhin, siehe [Betrieb mit Spulenwerk](docs/spulenwerk.md).
+The firmware is based on the [Filament-Waage by e2mars82](https://github.com/e2mars82/Filament-Waage). There, the scale is used with a server called Spulenwerk. This still works here, but that part is only available in German, see [Spulenwerk](docs/spulenwerk.md).
 
-## Was du brauchst
+## What you need
 
-| Teil | Hinweis |
+| Part | Note |
 | --- | --- |
-| ESP32-Display E32R35T, 3,5 Zoll | mit Touch, Aufdruck „ESP32-32E 320x480“ |
-| Wägezelle bis 5 kg und HX711 | der HX711 ist die kleine Platine für die Wägezelle |
-| NFC-Leser PN532 | die Bauform mit den zwei kleinen Schaltern |
-| NFC-Tags | einer je Rolle, zum Beispiel NTAG213 oder NTAG215 |
-| Spoolman im Heimnetz | getestet mit Version 0.27.1, Adresse mit `http://` |
-| USB-Datenkabel | ein reines Ladekabel reicht nicht |
-| Gewicht zum Kalibrieren | genau bekannt, am besten 500 g bis 1 kg |
+| ESP32 display E32R35T, 3.5 inch | with touch, labeled "ESP32-32E 320x480" |
+| Load cell up to 5 kg and HX711 | the HX711 is the small board for the load cell |
+| PN532 NFC reader | the version with the two small switches |
+| NFC tags | one per spool, for example NTAG213 or NTAG215 |
+| Spoolman in your home network | tested with version 0.27.1, address starting with `http://` |
+| USB data cable | a charge-only cable does not work |
+| Weight for calibration | exactly known, ideally 500 g to 1 kg |
 
-Eine SD-Karte brauchst du mit Spoolman nicht. Auch ohne NFC-Leser funktioniert die Waage, dann wählst du die Spule am Display aus.
+You do not need an SD card with Spoolman. The scale also works without an NFC reader; you then choose the spool on the display.
 
-## 1. Anschließen
+## 1. Wiring
 
-**Vorher den USB-Stecker ziehen.**
+**Unplug USB first.**
 
-![Verdrahtung von Display, HX711, Wägezelle und PN532](docs/bilder/verdrahtung.svg)
+![Wiring of display, HX711, load cell and PN532](docs/bilder/verdrahtung-en.svg)
 
-| Von | Anschluss | An das Display |
+| From | Pin | To the display |
 | --- | --- | --- |
-| PN532 | VCC | 3,3 V |
+| PN532 | VCC | 3.3 V |
 | PN532 | GND | GND |
 | PN532 | SDA | IO32 |
 | PN532 | SCL | IO25 |
-| HX711 | VCC | 3,3 V |
+| HX711 | VCC | 3.3 V |
 | HX711 | GND | GND |
-| HX711 | SCK (auch CLK) | IO21 |
-| HX711 | DT (auch DOUT) | IO39 |
+| HX711 | SCK (or CLK) | IO21 |
+| HX711 | DT (or DOUT) | IO39 |
 
-Auf deinen Platinen können die Anschlüsse anders angeordnet sein. Es zählt die Beschriftung.
+The pins on your boards may be in a different order. Go by the labels.
 
-Die Wägezelle kommt an den HX711: Rot an E+, Schwarz an E−, Weiß an A−, Grün an A+.
+The load cell connects to the HX711: red to E+, black to E−, white to A−, green to A+.
 
-> **Wichtig beim PN532:** Die zwei kleinen Schalter müssen auf I²C stehen: **Schalter 1 auf ON, Schalter 2 auf OFF**. Sonst wird der Leser nicht gefunden.
+> **Important for the PN532:** the two small switches must be set to I²C: **switch 1 ON, switch 2 OFF**. Otherwise the reader is not found.
 
-## 2. Firmware aufspielen
+## 2. Install the firmware
 
-1. Die [Installationsseite](https://lycson.github.io/filament-waage-spoolman/) am PC in **Chrome oder Edge** öffnen.
-2. Das Display per USB anschließen und auf **Installieren** klicken.
-3. Den Anschluss wählen, meist „USB-SERIAL CH340“.
-4. Bei „Erase device“ den Haken setzen, aber **nur beim ersten Mal**. Er löscht alle Einstellungen.
+1. Open the [installation page](https://lycson.github.io/filament-scale-spoolman/) on a PC in **Chrome or Edge**.
+2. Connect the display via USB and click **Install**.
+3. Choose the port, usually "USB-SERIAL CH340".
+4. At "Erase device", tick the box, but **only the first time**. It deletes all settings.
 
-## 3. WLAN und Spoolman einrichten
+## 3. Set up Wi-Fi and Spoolman
 
-1. Mit dem Handy das WLAN **FilamentScale-…** öffnen, Passwort **filament123**.
-2. Öffnet sich keine Seite, im Browser `192.168.4.1` eingeben.
-3. Dein WLAN auswählen und das Passwort eintragen. Die Waage startet neu.
-4. Unten rechts auf dem Display steht jetzt ihre Adresse. Diese im Browser öffnen.
-5. Unter **Einstellungen → Spoolman** die Adresse deines Spoolman eintragen, zum Beispiel `http://192.168.178.5:7912`.
+1. On your phone, open the Wi-Fi network **FilamentScale-…**, password **filament123**.
+2. If no page opens, enter `192.168.4.1` in the browser.
+3. Choose your Wi-Fi and enter its password. The scale restarts.
+4. The bottom right of the display now shows its address. Open it in your browser.
+5. Under **Settings → Spoolman**, enter the address of your Spoolman, for example `http://192.168.178.5:7912`.
 
-Die Sprache übernimmt die Waage bei dieser Einrichtung vom Handy. Später änderst du sie am Display unter **MENUE → Sprache/Language** oder im Browser unter **Einstellungen**.
+The scale takes its language from your phone during this setup: German for German phones, English for all others. To change it later, use **MENU → Sprache/Language** on the display or **Settings** in the web interface.
 
-## 4. Kalibrieren
+## 4. Calibrate
 
-Vorher zeigt die Waage kein Gewicht an.
+Before this, the scale shows no weight.
 
-1. Am Display auf **KALIBRIEREN** tippen.
-2. Alles von der Waage nehmen und auf **Weiter** tippen.
-3. Das bekannte Gewicht auflegen und mit den blauen Tasten einstellen.
-4. Warten, bis „Messwert ruhig“ erscheint, dann **Speichern**.
+1. Tap **CALIBRATE** on the display.
+2. Take everything off the scale and tap **Next**.
+3. Place the known weight and enter its value with the blue buttons.
+4. Wait for "Reading is steady", then tap **Save**.
 
-## Rollen wiegen
+## Weighing spools
 
-1. Die Rolle auflegen. Das Display zeigt „Tag ausrichten“.
-2. Die Rolle langsam drehen, bis der Tag erkannt ist. Dafür sind 30 Sekunden Zeit.
-3. Loslassen. Nach ein paar Sekunden steht dort „Gespeichert“.
-4. Die Rolle abnehmen.
+1. Place the spool. The display shows "Align the tag".
+2. Turn the spool slowly until the tag is found. You have 30 seconds.
+3. Let go. After a few seconds it says "Saved".
+4. Remove the spool.
 
-Manchmal speichert die Waage mit Absicht nicht von selbst, etwa wenn die Rolle über 50 g schwerer ist als in Spoolman. Dann prüfst du den Wert und tippst auf **WIEGEN**.
+Sometimes the scale deliberately does not save by itself, for example if the spool is more than 50 g heavier than in Spoolman. Check the value, then tap **WEIGH**.
 
-### Eine neue Rolle anlegen
+### Adding a new spool
 
-1. Einen Tag auf die Rolle kleben und sie auflegen.
-2. Auf **ZUORDNEN** tippen.
-3. Steht die Spule schon in Spoolman, wählst du sie aus der Liste. Sonst tippst du auf **NEUE SPULE**.
-4. Bei einer neuen Spule in Spoolman die **Spule** bearbeiten und statt „Neue Rolle“ das richtige Filament wählen.
+1. Stick a tag on the spool and place it on the scale.
+2. Tap **ASSIGN**.
+3. If the spool is already in Spoolman, pick it from the list. Otherwise tap **NEW SPOOL**.
+4. For a new spool, edit the **spool** in Spoolman and replace "New spool" with the right filament.
 
-Das Filament „Neue Rolle“ ist nur ein Platzhalter. Benenne es nicht um. Solange es eingetragen ist, lässt sich die Spule nicht wiegen.
+The filament "New spool" is only a placeholder. Do not rename it. As long as it is set, the spool cannot be weighed.
 
-### Das Leergewicht muss stimmen
+### The empty weight must be right
 
-Die Waage zieht das Gewicht der leeren Spule ab, das in Spoolman eingetragen ist. Dieser Wert ist manchmal falsch: Bei einer ANYCUBIC-Spule standen dort 127 g, gewogen waren es 212 g. Wiege deshalb einmal eine leere Spule und trage den Wert beim Filament in Spoolman ein.
+The scale subtracts the weight of the empty spool that is stored in Spoolman. This value is sometimes wrong: for one ANYCUBIC spool it said 127 g, but it actually weighed 212 g. Weigh an empty spool once and enter the value at the filament in Spoolman.
 
-### Ohne NFC-Leser
+### Without an NFC reader
 
-Rolle auflegen, **SPULE WAEHLEN** tippen, die Spule aussuchen und senden.
+Place the spool, tap **CHOOSE SPOOL**, pick the spool and send.
 
-## Einstellungen
+## Settings
 
-Am Display unter **MENUE**: kalibrieren, automatisches Wiegen, Helligkeit, Abschaltzeit, Status-LED, Nachkommastelle, Sprache und Neustart. WLAN, Spoolman und Updates stehen in der Weboberfläche unter **Einstellungen**.
+On the display under **MENU**: calibration, automatic weighing, brightness, display timeout, status LED, decimal place, language and restart. Wi-Fi, Spoolman and updates are in the web interface under **Settings**.
 
-**Updates:** unter **Einstellungen → OTA-Firmware-Update** auf **Nach Update suchen** klicken. WLAN und Kalibrierung bleiben erhalten.
+**Updates:** under **Settings → Firmware update**, click **Check for updates**. Wi-Fi and calibration are kept.
 
-## Wenn etwas nicht klappt
+## If something does not work
 
-Bei einer Störung erscheint oben im Display eine orange Zeile:
+If there is a problem, an orange line appears at the top of the display:
 
-![Orange Zeile: Spoolman antwortet nicht, Wiegungen gemerkt](docs/bilder/stoerung.png)
+![Orange line: Spoolman not responding, weighings are kept](docs/bilder/stoerung-en.png)
 
-| Problem | Lösung |
+| Problem | Solution |
 | --- | --- |
-| Am PC erscheint kein Anschluss | Anderes USB-Kabel nehmen. Hilft das nicht, den Treiber für den CH340 installieren. |
-| NFC-Leser fehlt | Die zwei Schalter am PN532 prüfen (1 ON, 2 OFF), dann die Kabel. Danach **MENUE → Info → NFC SUCHEN**. |
-| Wägezelle antwortet nicht | Kabel zwischen Display und HX711 prüfen. |
-| „Nullpunkt falsch“ | Waage leeren und auf **TARA** tippen. |
-| Gewicht ist völlig falsch | Neu kalibrieren unter **MENUE → Waage kalibrieren**. Prüfen, ob die Wägezelle nirgends anstößt. |
-| Rest der Rolle stimmt nicht | Das Leergewicht in Spoolman prüfen. |
-| „Kein Tag gefunden“ | Den Tag näher an den Leser drehen und **SUCHEN** tippen. Metall zwischen Tag und Leser stört. |
-| Spoolman antwortet nicht | Adresse in den Einstellungen prüfen. Die Wiegungen werden nachgesendet. |
-| WLAN weg nach Stromausfall | Ein bis zwei Minuten warten, die Waage verbindet sich von selbst. |
-| „Neu wiegen“ | In Spoolman hat sich der Rest inzwischen geändert. Die Rolle noch einmal auflegen. |
+| No port shows up on the PC | Try another USB cable. If that does not help, install the CH340 driver. |
+| No NFC reader | Check the two switches on the PN532 (1 ON, 2 OFF), then the wires. Then **MENU → Info → FIND NFC**. |
+| Load cell not responding | Check the wires between the display and the HX711. |
+| "Zero is off" | Empty the scale and tap **TARE**. |
+| Weight is completely wrong | Calibrate again under **MENU → Calibrate scale**. Make sure the load cell does not touch anything. |
+| Remaining filament is wrong | Check the empty weight in Spoolman. |
+| "No tag found" | Turn the tag closer to the reader and tap **SEARCH**. Metal between tag and reader interferes. |
+| Spoolman not responding | Check the address in the settings. The weighings are sent later. |
+| No Wi-Fi after a power cut | Wait one or two minutes, the scale reconnects by itself. |
+| "Weigh again" | The remaining filament was changed in Spoolman meanwhile. Place the spool again. |
 
-## Sicherheit
+## Security
 
-Die Weboberfläche hat keine Anmeldung. Jeder in deinem WLAN kann sie öffnen. Gib die Waage deshalb nicht ins Internet frei.
+The web interface has no login. Anyone in your Wi-Fi can open it. Do not expose the scale to the internet.
 
-## Mehr
+## More
 
-- [Änderungen](CHANGELOG.md)
-- [Selbst bauen und veröffentlichen](docs/entwicklung.md)
-- [Betrieb mit Spulenwerk oder nur mit SD-Karte](docs/spulenwerk.md)
+- [Changelog](CHANGELOG.md)
+- [Build and publish it yourself](docs/entwicklung.md) (German)
+- [Use with Spulenwerk or only an SD card](docs/spulenwerk.md) (German)
 
-## Dank und Lizenz
+## Credits and license
 
-Die ursprüngliche Firmware stammt von [e2mars82](https://github.com/e2mars82/Filament-Waage). Das Spoolman-Logo ist © 2023 Daniel Hultgren. Alles steht unter der [MIT-Lizenz](LICENSE). Dieses Projekt gehört nicht offiziell zu Spoolman.
+The original firmware is by [e2mars82](https://github.com/e2mars82/Filament-Waage). The Spoolman logo is © 2023 Daniel Hultgren. Everything is under the [MIT license](LICENSE). This project is not officially part of Spoolman.
