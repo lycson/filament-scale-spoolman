@@ -34,7 +34,7 @@ Eine SD-Karte brauchst du mit Spoolman nicht. Auch ohne NFC-Leser funktioniert d
 
 ## 1. Anschließen
 
-**Vorher den USB-Stecker ziehen.**
+**Vorher den USB-Stecker ziehen.** Ist ein Akku angeschlossen, auch den Schalter ausschalten. Sonst steht das Display weiter unter Strom.
 
 ![Verdrahtung von Display, HX711, Wägezelle, PN532 und Akku mit Schalter](docs/bilder/verdrahtung.svg)
 
