@@ -29,7 +29,7 @@ Eine SD-Karte brauchst du mit Spoolman nicht. Auch ohne NFC-Leser funktioniert d
 
 **Vorher den USB-Stecker ziehen.**
 
-![Verdrahtung von Display, HX711, Wägezelle und PN532](docs/bilder/verdrahtung.png)
+![Verdrahtung von Display, HX711, Wägezelle und PN532](docs/bilder/verdrahtung.svg)
 
 | Von | Anschluss | An das Display |
 | --- | --- | --- |
@@ -41,6 +41,8 @@ Eine SD-Karte brauchst du mit Spoolman nicht. Auch ohne NFC-Leser funktioniert d
 | HX711 | GND | GND |
 | HX711 | SCK (auch CLK) | IO21 |
 | HX711 | DT (auch DOUT) | IO39 |
+
+Auf deinen Platinen können die Anschlüsse anders angeordnet sein. Es zählt die Beschriftung.
 
 Die Wägezelle kommt an den HX711: Rot an E+, Schwarz an E−, Weiß an A−, Grün an A+.
 
@@ -133,4 +135,4 @@ Die Weboberfläche hat keine Anmeldung. Jeder in deinem WLAN kann sie öffnen. G
 
 ## Dank und Lizenz
 
-Die ursprüngliche Firmware und der Verdrahtungsplan stammen von [e2mars82](https://github.com/e2mars82/Filament-Waage). Das Spoolman-Logo ist © 2023 Daniel Hultgren. Alles steht unter der [MIT-Lizenz](LICENSE). Dieses Projekt gehört nicht offiziell zu Spoolman.
+Die ursprüngliche Firmware stammt von [e2mars82](https://github.com/e2mars82/Filament-Waage). Das Spoolman-Logo ist © 2023 Daniel Hultgren. Alles steht unter der [MIT-Lizenz](LICENSE). Dieses Projekt gehört nicht offiziell zu Spoolman.
