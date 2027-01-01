@@ -25,7 +25,9 @@ The firmware is based on the [Filament-Waage by e2mars82](https://github.com/e2m
 | PN532 NFC reader | the version with the two small switches |
 | NFC tags | one per spool, for example NTAG213 or NTAG215 |
 | Spoolman in your home network | tested with version 0.27.1, address starting with `http://` |
+| 3D-printed case | [Model by e2mars on MakerWorld](https://makerworld.com/en/models/3300977-filament-scale-and-filament-manager#profileId-3746361), print profile for 3.5 inch |
 | USB data cable | a charge-only cable does not work |
+| Battery and switch (optional) | 3.7 V LiPo, for example 3000 mAh, and a small slide switch |
 | Weight for calibration | exactly known, ideally 500 g to 1 kg |
 
 You do not need an SD card with Spoolman. The scale also works without an NFC reader; you then choose the spool on the display.
@@ -52,6 +54,14 @@ The pins on your boards may be in a different order. Go by the labels.
 The load cell connects to the HX711: red to E+, black to E−, white to A−, green to A+.
 
 > **Important for the PN532:** the two small switches must be set to I²C: **switch 1 ON, switch 2 OFF**. Otherwise the reader is not found.
+
+### Battery (optional)
+
+With a battery, the scale also runs without a USB cable. Connect the battery to the **BAT** connector of the display, with the switch in the positive wire.
+
+> **Warning:** Before plugging it in, compare plus and minus with the labels on the display. Battery plugs are wired differently depending on the seller, and a battery connected the wrong way round can destroy the display.
+
+Only use a battery with a built-in protection circuit. How long one charge lasts has not been measured yet.
 
 ## 2. Install the firmware
 

@@ -25,7 +25,9 @@ Die Firmware baut auf der [Filament-Waage von e2mars82](https://github.com/e2mar
 | NFC-Leser PN532 | die Bauform mit den zwei kleinen Schaltern |
 | NFC-Tags | einer je Rolle, zum Beispiel NTAG213 oder NTAG215 |
 | Spoolman im Heimnetz | getestet mit Version 0.27.1, Adresse mit `http://` |
+| Gehäuse aus dem 3D-Drucker | [Modell von e2mars auf MakerWorld](https://makerworld.com/de/models/3300977-filament-scale-and-filament-manager#profileId-3746361), Druckprofil für 3,5 Zoll |
 | USB-Datenkabel | ein reines Ladekabel reicht nicht |
+| Akku und Schalter (freiwillig) | 3,7-V-LiPo, zum Beispiel 3000 mAh, und ein kleiner Schiebeschalter |
 | Gewicht zum Kalibrieren | genau bekannt, am besten 500 g bis 1 kg |
 
 Eine SD-Karte brauchst du mit Spoolman nicht. Auch ohne NFC-Leser funktioniert die Waage, dann wählst du die Spule am Display aus.
@@ -52,6 +54,14 @@ Auf deinen Platinen können die Anschlüsse anders angeordnet sein. Es zählt di
 Die Wägezelle kommt an den HX711: Rot an E+, Schwarz an E−, Weiß an A−, Grün an A+.
 
 > **Wichtig beim PN532:** Die zwei kleinen Schalter müssen auf I²C stehen: **Schalter 1 auf ON, Schalter 2 auf OFF**. Sonst wird der Leser nicht gefunden.
+
+### Akku (freiwillig)
+
+Mit einem Akku läuft die Waage auch ohne USB-Kabel. Der Akku kommt an den Anschluss **BAT** des Displays, der Schalter in die Plusleitung.
+
+> **Achtung:** Vor dem Einstecken Plus und Minus mit der Beschriftung am Display vergleichen. Die Stecker sind je nach Händler unterschiedlich belegt, und ein falsch gepolter Akku kann das Display zerstören.
+
+Nimm nur einen Akku mit eingebauter Schutzschaltung. Wie lange eine Ladung reicht, ist noch nicht gemessen.
 
 ## 2. Firmware aufspielen
 
