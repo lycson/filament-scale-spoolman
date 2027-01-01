@@ -166,6 +166,7 @@ void startWifiSetup();
 void serviceWifiSetup();
 bool timeIsValid();
 void configureNtp(bool force=false);
+extern std::atomic<uint32_t> ntpSyncs;
 bool syncNtpAtStart(bool waitForAnswer=true);
 void checkInternet();
 void networkMonitorTask(void *);

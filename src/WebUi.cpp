@@ -382,7 +382,7 @@ void web()  {
   });
   server.on("/api/settings/ntp",HTTP_GET,[](AsyncWebServerRequest*q) {
     String ntp=preferences.getString("ntp","de.pool.ntp.org");
-    q->send(200,"application/json",String("{\"server\":\"")+esc(ntp)+"\",\"time\":\""+clockText()+"\"}");
+    q->send(200,"application/json",String("{\"server\":\"")+esc(ntp)+"\",\"time\":\""+clockText()+"\",\"syncs\":"+ntpSyncs.load()+"}");
   });
   server.on("/api/settings/ntp/sync",HTTP_POST,[](AsyncWebServerRequest*q) {
     if(serverMode()){
@@ -390,9 +390,10 @@ void web()  {
       q->send(202,"application/json","{\"pending\":true}");
       return;
     }
-    ntpConfigured=false;
-    bool ok=syncNtpAtStart(true);
-    q->send(200,"application/json",String("{\"ok\":")+(ok?"true":"false")+",\"time\":\""+clockText()+"\"}");
+    // Nur anstoßen: Die Seite fragt nach, bis der Zähler steigt. Warten würde den Webserver blockieren.
+    const uint32_t before=ntpSyncs.load();
+    configureNtp(true);
+    q->send(200,"application/json",String("{\"syncs\":")+before+"}");
   });
   server.on("/api/settings/hx711",HTTP_GET,[](AsyncWebServerRequest*q) {
     q->send(200,"application/json",String("{\"factor\":")+String(hxCalibration,2)+"}");

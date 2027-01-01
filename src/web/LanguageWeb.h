@@ -60,7 +60,7 @@ const T=new Map(Object.entries({
 'Update wird übertragen…':'Transferring update…','Update wird übertragen … Weiterleitung in 20 Sekunden.':'Transferring update … Redirecting in 20 seconds.','Update fehlgeschlagen':'Update failed','Update fehlgeschlagen.':'Update failed.',
 'NTP-Zeitserver':'Time server (NTP)','Von diesem Server holt die Waage ihre Uhrzeit.':'The scale gets its time from this server.','Diese Waage ist gekoppelt und bekommt die Uhrzeit von Spulenwerk.':'This scale is paired and gets its time from Spulenwerk.',
 'NTP-Server speichern':'Save time server','NTP-Server gespeichert.':'Time server saved.','Speichern fehlgeschlagen.':'Saving failed.','Speichern fehlgeschlagen':'Saving failed',
-'Uhrzeit aktualisieren':'Update time now','Zeitserver nicht erreichbar.':'Time server not reachable.',
+'Uhrzeit aktualisieren':'Update time now','Zeitserver wird gefragt …':'Asking the time server …','Zeitserver nicht erreichbar.':'Time server not reachable.',
 'Kalibriert die Touchpositionen dauerhaft für dieses LCD.':'Calibrates the touch positions of this display permanently.','Touchscreen kalibrieren':'Calibrate touchscreen',
 'Die Kalibrierung wird auf dem LCD gestartet.':'The calibration starts on the display.','Bitte die vier Fadenkreuze auf dem LCD nacheinander berühren.':'Please tap the four crosses on the display one after the other.',
 'Gewichtsanzeige':'Weight display','Eine Nachkommastelle (z. B. 123,4 g)':'One decimal place (e.g. 123.4 g)','Ganze Gramm (z. B. 123 g)':'Whole grams (e.g. 123 g)','Rundung speichern':'Save rounding','Rundung gespeichert.':'Rounding saved.',
@@ -76,7 +76,7 @@ const P=[[/^Nr\. (?=\d)/,'No. '],[/ · Rest (?=[\d–])/,' · Left '],[/ g gesam
 [/^(\d+) Netzwerk\(e\) gefunden$/,'$1 network(s) found'],[/^Firmware-Version: /,'Firmware version: '],[/^Installiert:/,'Installed:'],
 [/^Version (\S+) installieren$/,'Install version $1'],[/^Fertig\. Version (\S+) läuft\.$/,'Done. Version $1 is running.'],
 [/^Gespeichert(: .*)?\. Die Waage startet neu …$/,'Saved$1. The scale is restarting …'],[/^Gespeichert . ESP startet neu\.$/,'Saved, the scale is restarting.'],[/^Update erfolgreich . ESP startet neu\.$/,'Update successful, the scale is restarting.'],
-[/^Zeit synchronisiert: /,'Time synchronized: '],[/^Internetstatus: ✓ erreichbar \| ESP-Zeit: /,'Internet: ✓ reachable | Scale time: '],[/^Internetstatus: ✕ nicht erreichbar \| ESP-Zeit: /,'Internet: ✕ not reachable | Scale time: '],
+[/^Zeit synchronisiert: /,'Time synchronized: '],[/^Internet: ✓ erreichbar \| Uhrzeit der Waage: /,'Internet: ✓ reachable | Scale time: '],[/^Internet: ✕ nicht erreichbar \| Uhrzeit der Waage: /,'Internet: ✕ not reachable | Scale time: '],
 [/^Filamentverwaltung · Lokal · .*$/,'Filament management · Local'],[/^Filamentverwaltung · /,'Filament management · '],[/ · Bearbeitung gesperrt$/,' · Editing locked'],[/^PN532 bereit/,'PN532 ready'],[/^PN532 nicht bereit/,'PN532 not ready']];
 const one=s=>{
   const k=s.trim();if(!k)return s;

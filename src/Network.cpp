@@ -1,4 +1,5 @@
 #include "App.h"
+#include <esp_sntp.h>
 
 String clockText()  {
   time_t now=time(nullptr);
@@ -46,6 +47,7 @@ void serviceWifiSetup()  {
 }
 // NTP arbeitet intern stets in UTC. Die POSIX-Zeitzone berechnet MEZ/MESZ
 // korrekt am jeweiligen Umschalttag (anders als ein festes Sommerzeit-Offset).
+std::atomic<uint32_t> ntpSyncs{0};  // zählt echte Antworten eines Zeitservers
 constexpr char NTP_TIMEZONE[] = "CET-1CEST,M3.5.0,M10.5.0/3";
 void initClockZone() {
   setenv("TZ",NTP_TIMEZONE,1);
@@ -70,6 +72,7 @@ void configureNtp(bool force)  {
     ntpConfigured=true;
     return;
   }
+  sntp_set_time_sync_notification_cb([](timeval *) { ++ntpSyncs; });
   configTzTime(NTP_TIMEZONE,server.c_str(),"pool.ntp.org","time.google.com");
   debugPrintf("[NTP] Abgleich gestartet: %s\n",server.c_str());
   ntpConfigured=true;
