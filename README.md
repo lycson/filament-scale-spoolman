@@ -36,7 +36,7 @@ You do not need an SD card with Spoolman. The scale also works without an NFC re
 
 **Unplug USB first.**
 
-![Wiring of display, HX711, load cell and PN532](docs/bilder/verdrahtung-en.svg)
+![Wiring of display, HX711, load cell, PN532 and battery with switch](docs/bilder/verdrahtung-en.svg)
 
 | From | Pin | To the display |
 | --- | --- | --- |
