@@ -61,6 +61,8 @@ With a battery, the scale also runs without a USB cable. Connect the battery to 
 
 > **Warning:** Before plugging it in, compare plus and minus with the labels on the display. Battery plugs are wired differently depending on the seller, and a battery connected the wrong way round can destroy the display.
 
+The battery charges over the USB cable, but **only while the switch is on**. A flash in the battery symbol shows that it is charging. If a plug appears instead, the scale runs on USB only and the switch is off. The display charges with just under 300 mA, so an empty 3000 mAh battery takes more than 10 hours.
+
 Only use a battery with a built-in protection circuit. How long one charge lasts has not been measured yet.
 
 ## 2. Install the firmware

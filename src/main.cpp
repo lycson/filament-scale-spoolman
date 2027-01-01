@@ -3,6 +3,7 @@
 #include "Spoolman.h"
 #include "DisplayMenu.h"
 #include "AutoWeigh.h"
+#include "Charging.h"
 
 // Hardwarestart: Display/Touch, Status-LED, Waage, SD, NFC und Netzwerk.
 void setup()  {
@@ -36,6 +37,7 @@ void setup()  {
   if(weightDecimals>1)weightDecimals=1;
   analogReadResolution(12);
   analogSetPinAttenuation(PIN_BATTERY_ADC,ADC_11db);
+  chargingBegin();
   screen.init();
   screen.setRotation(DISPLAY_ROTATION);
   // Nach Reset undefinierter Bildspeicher: unsichtbar vollständig löschen.
@@ -131,6 +133,7 @@ void loop()  {
     testService();
 #endif
     serviceSensors();
+    chargingService();
     autoWeighService();
     serviceRemote();
     if(millis()-lastLcdWeightUpdate>=250) {

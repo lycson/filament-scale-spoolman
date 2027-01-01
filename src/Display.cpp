@@ -1,8 +1,10 @@
 #include "App.h"
+#include "Charging.h"
 #include "Spoolman.h"
 #include "DisplayMenu.h"
 #include "AutoWeigh.h"
 
+PowerState shownPower=PowerState::Unknown;  // zuletzt gezeichnet
 float batteryVoltage()  {
   return analogReadMilliVolts(PIN_BATTERY_ADC) * BATTERY_DIVIDER_FACTOR / 1000.0F;
 }
@@ -11,9 +13,29 @@ int batteryPercent()  {
 }
 void drawBattery(int x,int y)  {
   int p=batteryPercent(),w=22;
+  const PowerState power=powerState();
+  shownPower=power;
+  screen.fillRect(x-1,y-4,w+5,18,C_HEADER);
+  if(power==PowerState::NoBattery) {
+    // Nur USB, der Akku ist abgeschaltet: Stecker mit Kabel statt Akku.
+    screen.fillRect(x,y+4,7,2,C_TEXT);
+    screen.fillRoundRect(x+6,y-1,10,12,3,C_TEXT);
+    screen.fillRect(x+12,y-1,4,12,C_TEXT);
+    screen.fillRect(x+16,y+1,6,2,C_TEXT);
+    screen.fillRect(x+16,y+7,6,2,C_TEXT);
+    return;
+  }
   screen.drawRect(x,y,w,10,C_TEXT);
   screen.fillRect(x+w,y+3,2,4,C_TEXT);
   screen.fillRect(x+1,y+1,(w-2)*p/100,8,p<20?C_RED:C_GREEN);
+  if(power!=PowerState::Charging)return;
+  // Blitz aus zwei Dreiecken, dunkel umrandet, damit er auf Grün lesbar ist.
+  for(int pass=0;pass<5;pass++) {
+    const int dx=pass==0?-1:pass==1?1:0,dy=pass==2?-1:pass==3?1:0;
+    const uint16_t c=pass==4?C_TEXT:C_HEADER;
+    screen.fillTriangle(x+13+dx,y-2+dy,x+6+dx,y+5+dy,x+12+dx,y+5+dy,c);
+    screen.fillTriangle(x+9+dx,y+11+dy,x+16+dx,y+4+dy,x+10+dx,y+4+dy,c);
+  }
 }
 uint16_t color565(const String &hex) {
   if(hex.length()!=7 || hex[0]!='#')return C_BLUE;
@@ -379,6 +401,8 @@ void drawLiveWeight() {
   if(menuActive()) { menuLive();return; }
   if(spoolMenu || touchCalStep<4)return;
   if(changed)drawAlert();
+  static uint32_t batteryDrawn=0;
+  if(powerState()!=shownPower || millis()-batteryDrawn>60000) { batteryDrawn=millis();drawBattery(290,13); }
   static time_t lastMinute=-1;
   const time_t minute=time(nullptr)/60;
   if(minute!=lastMinute) {

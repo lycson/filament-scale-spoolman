@@ -30,6 +30,7 @@ Einmalig im GitHub-Projekt unter **Settings → Pages** als Quelle **GitHub Acti
 | --- | --- |
 | `src/Spoolman.cpp` | Verbindung zu Spoolman, Zwischenspeicher für Wiegungen |
 | `src/AutoWeigh.cpp` | automatisches Wiegen und Plausibilitätsprüfung |
+| `src/Charging.cpp` | erkennt an der Akkuspannung, ob geladen wird |
 | `src/DisplayMenu.cpp` | Menü, Kalibrieren und Spulenauswahl am Display |
 | `src/web/SpoolmanPages.h` | Startseite und Einstellungen für Spoolman |
 | `tools/`, `installer/` | Installationsseite |

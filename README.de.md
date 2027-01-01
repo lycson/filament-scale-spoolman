@@ -61,6 +61,8 @@ Mit einem Akku läuft die Waage auch ohne USB-Kabel. Der Akku kommt an den Ansch
 
 > **Achtung:** Vor dem Einstecken Plus und Minus mit der Beschriftung am Display vergleichen. Die Stecker sind je nach Händler unterschiedlich belegt, und ein falsch gepolter Akku kann das Display zerstören.
 
+Geladen wird über das USB-Kabel, aber **nur bei eingeschaltetem Schalter**. Ein Blitz im Akkusymbol zeigt das Laden an. Erscheint stattdessen ein Stecker, läuft die Waage nur über USB und der Schalter steht auf Aus. Das Display lädt mit knapp 300 mA, ein leerer Akku mit 3000 mAh braucht also über 10 Stunden.
+
 Nimm nur einen Akku mit eingebauter Schutzschaltung. Wie lange eine Ladung reicht, ist noch nicht gemessen.
 
 ## 2. Firmware aufspielen

@@ -1,4 +1,5 @@
 #include "App.h"
+#include "Charging.h"
 #include "DisplayMenu.h"
 #include "Spoolman.h"
 #include "AutoWeigh.h"
@@ -403,6 +404,19 @@ void testRoutes() {
   server.on("/api/test/lang",HTTP_GET,[](AsyncWebServerRequest *q) { preferences.remove("lang");languageFromBrowser(q);q->send(200,"text/plain",english.load()?"en":"de"); });
   server.on("/api/test/heap",HTTP_GET,[](AsyncWebServerRequest *q) {
     q->send(200,"text/plain",String(ESP.getFreeHeap())+" min "+String(ESP.getMinFreeHeap())+" block "+String(ESP.getMaxAllocHeap()));
+  });
+  // Spannungen in mV (10 je Sekunde) durch die Ladeerkennung schicken, Antwort ist ein Zustand je Sekunde.
+  server.on("/api/test/charge",HTTP_POST,[](AsyncWebServerRequest *q) {
+    static ChargeDetector d;
+    if(q->hasArg("state")) { d=ChargeDetector();if(q->arg("state").toInt())d.restore(PowerState(q->arg("state").toInt()),q->arg("volt").toFloat()); }
+    const String v=q->arg("mv");String out;
+    int n=0;
+    for(int at=0;at<int(v.length());) {
+      int end=v.indexOf(',',at);if(end<0)end=v.length();
+      d.sample(v.substring(at,end).toInt()/1000.0F);at=end+1;
+      if(++n%10==0)out+=String(unsigned(d.state()));
+    }
+    q->send(200,"text/plain",out);
   });
   server.on("/api/test/screen",HTTP_GET,[](AsyncWebServerRequest *q) {
     q->send(q->beginChunkedResponse("application/octet-stream",[](uint8_t *out,size_t size,size_t index)->size_t {
