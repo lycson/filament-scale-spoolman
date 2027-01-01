@@ -118,6 +118,8 @@ String formatWeightLcd(float value) {
   if(fabsf(value)<(weightDecimals?0.05F:0.5F))value=0.0F;
   String text(value,static_cast<unsigned int>(weightDecimals));
   text.replace(".",",");
+  // String() füllt ganze Zahlen auf zwei Stellen auf, "0" stünde sonst zu weit rechts.
+  text.trim();
   return text;
 }
 // Ohne Kalibrierung keine Zahl zeigen, die wie ein Messwert aussieht.
