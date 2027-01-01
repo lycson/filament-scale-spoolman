@@ -11,9 +11,17 @@ namespace {
 // Farben, Spulensymbol, Schriften und Animation des AMS-Terminals.
 constexpr uint16_t bg=0x08E4,card=0x19EB,mint=0x56D7,white=0xFFFF,gray=0xB658,amber=0xFD88;
 enum Row { Wifi, Nfc, Cell, Sd, Server, Count };
-const char *const names[Count]={"WLAN","NFC","Wiegezelle","SD-Karte","Spulenwerk"};
+const char *rowName(int i) {
+  if(i==Server && spoolmanMode())return "Spoolman";
+  switch(i) {
+    case Wifi: return tr("WLAN","Wi-Fi");
+    case Nfc: return "NFC";
+    case Cell: return tr("Wiegezelle","Load cell");
+    case Sd: return tr("SD-Karte","SD card");
+    default: return "Spulenwerk";
+  }
+}
 uint16_t colors[Count]={};
-const char *rowName(int i) { return i==Server && spoolmanMode()?"Spoolman":names[i]; }
 bool wide;
 int left,top,center;
 int dot=-1;
@@ -47,7 +55,7 @@ void animate() {
 void wifiLine(bool configured) {
   if(online())row(Wifi,WiFi.localIP().toString(),mint);
   else if(wifiSetupMode)row(Wifi,"AP "+WiFi.softAPIP().toString(),amber);
-  else row(Wifi,configured?"Verbinde ...":"Einrichtung",gray);
+  else row(Wifi,configured?tr("Verbinde ...","Connecting ..."):tr("Einrichtung","Setup"),gray);
 }
 }
 
@@ -74,35 +82,35 @@ void begin() {
     screen.fillCircle(center+74,y+54,3,mint);
   }
   text(spoolmanMode()?"SPOOLMAN":"SPULENWERK",wide?322:center,wide?29:216,4,white,bg);
-  text("F I L A M E N T W A A G E",wide?322:center,wide?57:246,2,accent(),bg);
+  text(tr("F I L A M E N T W A A G E","F I L A M E N T   S C A L E"),wide?322:center,wide?57:246,2,accent(),bg);
   animate();
   screen.fillRoundRect(left,top,304,150,14,card);
   for(int i=0;i<Count;i++) {
     text(rowName(i),left+70,top+17+29*i,2,white,card);
-    row(Row(i),"Pruefe ...",gray);
+    row(Row(i),tr("Pruefe ...","Checking ..."),gray);
   }
-  footer(String("v")+FIRMWARE_VERSION+"   Plattform leer lassen");
+  footer(String("v")+FIRMWARE_VERSION+tr("   Plattform leer lassen","   Keep the scale empty"));
   // Erst nach dem vollständigen ersten Bild beleuchten.
   backlight(true);
 }
 
 void checkHardwareAndWifi(bool configured) {
   const bool readerOk=nfcReady && nfcFieldIsOff();
-  if(!ENABLE_PN532)row(Nfc,"Deaktiviert",gray);
-  else row(Nfc,readerOk?"PN532 bereit":"Nicht gefunden",readerOk?mint:amber);
-  if(spoolmanMode())row(Sd,"Nicht benoetigt",gray);
-  else if(!ENABLE_SD_CARD)row(Sd,"Deaktiviert",gray);
-  else if(!sdReady || localReadFailed)row(Sd,sdReady?"Lesefehler":"Keine Karte",amber);
-  else row(Sd,String("Bereit, ")+String(rolls.size())+" Rollen",mint);
+  if(!ENABLE_PN532)row(Nfc,tr("Deaktiviert","Disabled"),gray);
+  else row(Nfc,readerOk?tr("PN532 bereit","PN532 ready"):tr("Nicht gefunden","Not found"),readerOk?mint:amber);
+  if(spoolmanMode())row(Sd,tr("Nicht benoetigt","Not needed"),gray);
+  else if(!ENABLE_SD_CARD)row(Sd,tr("Deaktiviert","Disabled"),gray);
+  else if(!sdReady || localReadFailed)row(Sd,sdReady?tr("Lesefehler","Read error"):tr("Keine Karte","No card"),amber);
+  else row(Sd,String(tr("Bereit, ","Ready, "))+String(rolls.size())+tr(" Rollen"," rolls"),mint);
   wifiLine(configured);
   bool wifiDone=!configured || online();
   bool cellDone=true;
-  if(!ENABLE_HX711)row(Cell,"Deaktiviert",gray);
-  else if(!sensorMutex)row(Cell,"Sensorfehler",amber);
-  else if(!nfcFieldIsOff())row(Cell,"NFC-Feld unklar",amber);
-  else if(!isfinite(hxCalibration) || fabsf(hxCalibration)<1)row(Cell,"Faktor pruefen",amber);
+  if(!ENABLE_HX711)row(Cell,tr("Deaktiviert","Disabled"),gray);
+  else if(!sensorMutex)row(Cell,tr("Sensorfehler","Sensor error"),amber);
+  else if(!nfcFieldIsOff())row(Cell,tr("NFC-Feld unklar","NFC field unclear"),amber);
+  else if(!isfinite(hxCalibration) || fabsf(hxCalibration)<1)row(Cell,tr("Faktor pruefen","Check factor"),amber);
   else {
-    row(Cell,"Pruefe HX711 ...",gray);
+    row(Cell,tr("Pruefe HX711 ...","Checking HX711 ..."),gray);
     cellDone=false;
   }
 
@@ -117,11 +125,11 @@ void checkHardwareAndWifi(bool configured) {
     if(!wifiDone && (online() || elapsed>=15000)){
       wifiDone=true;
       if(online())wifiLine(true);
-      else row(Wifi,"Keine Verbindung",amber);
+      else row(Wifi,tr("Keine Verbindung","No connection"),amber);
     }
     if(!cellDone) {
       if(elapsed>=HX711_AFTER_NFC_DELAY_MS+1800) {
-        row(Cell,"Keine Messwerte",amber);
+        row(Cell,tr("Keine Messwerte","No readings"),amber);
         cellDone=true;
       } else if(scale.is_ready() && (!samples.count || elapsed-last>=HX711_SAMPLE_INTERVAL_MS)) {
         long raw=scale.read();
@@ -135,8 +143,8 @@ void checkHardwareAndWifi(bool configured) {
               scale.set_offset(samples.latest);
               tareRequested.store(false);
               hxReady=true;
-              row(Cell,"HX711 bereit",mint);
-            } else row(Cell,samples.saturated?"Messbereich":"Signal pruefen",amber);
+              row(Cell,tr("HX711 bereit","HX711 ready"),mint);
+            } else row(Cell,samples.saturated?tr("Messbereich","Out of range"):tr("Signal pruefen","Check signal"),amber);
           }
         }
         discarded=true;
@@ -157,20 +165,20 @@ void finish() {
       previous=state;
       wifiLine(true);
       switch(state) {
-        case Link::Local: row(Server,"Lokal",gray); break;
-        case Link::Invalid: row(Server,"Kopplung pruefen",amber); break;
-        case Link::Offline: row(Server,"Kein WLAN",amber); break;
-        case Link::Checking: row(Server,"Pruefe Kopplung ...",gray); break;
-        case Link::Syncing: row(Server,"Lade Bestand ...",gray); break;
-        case Link::Connected: row(Server,"Verbunden",mint); break;
-        case Link::Conflict: row(Server,"Versionskonflikt",amber); break;
-        case Link::Blocked: row(Server,"Gesperrt",amber); break;
-        case Link::Failed: row(Server,"Verbindung pruefen",amber); break;
+        case Link::Local: row(Server,tr("Lokal","Local"),gray); break;
+        case Link::Invalid: row(Server,tr("Kopplung pruefen","Check pairing"),amber); break;
+        case Link::Offline: row(Server,tr("Kein WLAN","No Wi-Fi"),amber); break;
+        case Link::Checking: row(Server,tr("Pruefe Kopplung ...","Checking pairing ..."),gray); break;
+        case Link::Syncing: row(Server,tr("Lade Bestand ...","Loading spools ..."),gray); break;
+        case Link::Connected: row(Server,tr("Verbunden","Connected"),mint); break;
+        case Link::Conflict: row(Server,tr("Versionskonflikt","Version conflict"),amber); break;
+        case Link::Blocked: row(Server,tr("Gesperrt","Locked"),amber); break;
+        case Link::Failed: row(Server,tr("Verbindung pruefen","Check connection"),amber); break;
       }
     }
     if(state!=Link::Checking && state!=Link::Syncing)break;
     if(millis()-start>=9000) {
-      row(Server,state==Link::Syncing?"Abgleich offen":"Keine Antwort",amber);
+      row(Server,state==Link::Syncing?tr("Abgleich offen","Sync pending"):tr("Keine Antwort","No response"),amber);
       break;
     }
     animate();
@@ -178,7 +186,7 @@ void finish() {
   }
   bool warning=false;
   for(auto color:colors)warning|=color==amber;
-  footer(wifiSetupMode?"WLAN einrichten: FilamentScale":warning?"Hinweise in WebUI pruefen":"Waage bereit",warning?amber:mint);
+  footer(wifiSetupMode?tr("WLAN einrichten: FilamentScale","Set up Wi-Fi: FilamentScale"):warning?tr("Hinweise in WebUI pruefen","See web page for details"):tr("Waage bereit","Scale is ready"),warning?amber:mint);
   uint32_t shown=millis();
   while(millis()-shown<(warning?3200UL:1500UL)) {
     if(wifiSetupMode)dns.processNextRequest();

@@ -17,44 +17,67 @@ button{min-height:48px;padding:0 24px;border:0;border-radius:8px;background:#256
 button:focus-visible,a:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 .warn{color:#9a3412;font-weight:600}
 a{color:#1d4ed8}footer{margin-top:36px;font-size:15px;color:#475569}
+[lang=de] [lang=en],[lang=en] [lang=de]{display:none}
+header{display:flex;justify-content:space-between;align-items:center}
+#lang{min-height:36px;padding:0 14px;background:transparent;border:1px solid #fff}
 </style>
+<script>
+document.documentElement.lang=(navigator.language||'de').toLowerCase().startsWith('de')?'de':'en';
+</script>
 </head>
 <body>
-<header>Filamentwaage</header>
+<header><span lang="de">Filamentwaage</span><span lang="en">Filament scale</span><button id="lang" type="button"><span lang="de">English</span><span lang="en">Deutsch</span></button></header>
 <main>
-<h1>Firmware installieren</h1>
-<p>Für das 3,5-Zoll-ESP32-Display E32R35T mit HX711 und PN532. Die Waage speichert den Rest jeder Rolle direkt in Spoolman.</p>
+<h1 lang="de">Firmware installieren</h1>
+<h1 lang="en">Install the firmware</h1>
+<p lang="de">Für das 3,5-Zoll-ESP32-Display E32R35T mit HX711 und PN532. Die Waage speichert den Rest jeder Rolle direkt in Spoolman.</p>
+<p lang="en">For the 3.5 inch ESP32 display E32R35T with HX711 and PN532. The scale saves the remaining filament of every spool directly in Spoolman.</p>
 
 <section class="install">
-<p>Display mit einem USB-Datenkabel an den PC anschließen, dann installieren. <span id="version"></span></p>
+<p><span lang="de">Display mit einem USB-Datenkabel an den PC anschließen, dann installieren.</span><span lang="en">Connect the display to your PC with a USB data cable, then install.</span> <span id="version"></span></p>
 <esp-web-install-button manifest="manifest.json">
-<button slot="activate">Installieren</button>
-<span slot="unsupported" class="warn">Dieser Browser kann nicht auf USB zugreifen. Bitte Chrome oder Edge am PC verwenden.</span>
-<span slot="not-allowed" class="warn">Die Installation geht nur über eine https-Adresse.</span>
+<button slot="activate"><span lang="de">Installieren</span><span lang="en">Install</span></button>
+<span slot="unsupported" class="warn"><span lang="de">Dieser Browser kann nicht auf USB zugreifen. Bitte Chrome oder Edge am PC verwenden.</span><span lang="en">This browser cannot access USB. Please use Chrome or Edge on a PC.</span></span>
+<span slot="not-allowed" class="warn"><span lang="de">Die Installation geht nur über eine https-Adresse.</span><span lang="en">The installation only works with an https address.</span></span>
 </esp-web-install-button>
 </section>
 
-<h2>So geht es</h2>
+<h2 lang="de">So geht es</h2>
+<h2 lang="en">How it works</h2>
 <ol>
-<li>Auf „Installieren“ klicken und den Anschluss wählen, meist „USB-SERIAL CH340“.</li>
-<li>Bei der Frage „Erase device“: Beim ersten Mal den Haken setzen. Läuft die Waage schon, den Haken weglassen, sonst sind WLAN und Kalibrierung weg.</li>
-<li>Nach der Installation mit dem Handy das WLAN <b>FilamentScale-…</b> öffnen, Passwort <b>filament123</b>, und dort dein WLAN eintragen.</li>
-<li>Die Adresse vom Display im Browser öffnen und unter „Einstellungen“ Spoolman eintragen.</li>
-<li>Am Display auf „KALIBRIEREN“ tippen. Dafür brauchst du etwas mit genau bekanntem Gewicht, am besten 500 g bis 1 kg.</li>
+<li lang="de">Auf „Installieren“ klicken und den Anschluss wählen, meist „USB-SERIAL CH340“.</li>
+<li lang="en">Click “Install” and choose the port, usually “USB-SERIAL CH340”.</li>
+<li lang="de">Bei der Frage „Erase device“: Beim ersten Mal den Haken setzen. Läuft die Waage schon, den Haken weglassen, sonst sind WLAN und Kalibrierung weg.</li>
+<li lang="en">At “Erase device”: tick the box the first time. If the scale is already in use, leave it empty, otherwise Wi-Fi and calibration are lost.</li>
+<li lang="de">Nach der Installation mit dem Handy das WLAN <b>FilamentScale-…</b> öffnen, Passwort <b>filament123</b>, und dort dein WLAN eintragen.</li>
+<li lang="en">After the installation, open the Wi-Fi network <b>FilamentScale-…</b> on your phone, password <b>filament123</b>, and enter your own Wi-Fi there.</li>
+<li lang="de">Die Adresse vom Display im Browser öffnen und unter „Einstellungen“ Spoolman eintragen.</li>
+<li lang="en">Open the address shown on the display in your browser and enter Spoolman under “Settings”.</li>
+<li lang="de">Am Display auf „KALIBRIEREN“ tippen. Dafür brauchst du etwas mit genau bekanntem Gewicht, am besten 500 g bis 1 kg.</li>
+<li lang="en">Tap “CALIBRATE” on the display. You need something with an exactly known weight, ideally 500 g to 1 kg.</li>
 </ol>
 
-<h2>Kein Anschluss zu sehen?</h2>
-<p>Oft ist es ein reines Ladekabel ohne Datenleitungen. Hilft ein anderes Kabel nicht, fehlt der Treiber für den USB-Chip CH340.</p>
+<h2 lang="de">Kein Anschluss zu sehen?</h2>
+<h2 lang="en">No port to choose?</h2>
+<p lang="de">Oft ist es ein reines Ladekabel ohne Datenleitungen. Hilft ein anderes Kabel nicht, fehlt der Treiber für den USB-Chip CH340.</p>
+<p lang="en">Often it is a charge-only cable without data lines. If another cable does not help, the driver for the CH340 USB chip is missing.</p>
 
-<h2>NFC-Leser wird nicht gefunden?</h2>
-<p>Die beiden kleinen Schalter auf dem PN532 müssen auf I²C stehen: Schalter 1 auf ON, Schalter 2 auf OFF.</p>
+<h2 lang="de">NFC-Leser wird nicht gefunden?</h2>
+<h2 lang="en">NFC reader not found?</h2>
+<p lang="de">Die beiden kleinen Schalter auf dem PN532 müssen auf I²C stehen: Schalter 1 auf ON, Schalter 2 auf OFF.</p>
+<p lang="en">The two small switches on the PN532 must be set to I²C: switch 1 ON, switch 2 OFF.</p>
 
-<h2>Spätere Updates</h2>
-<p>Dafür brauchst du kein Kabel mehr: In der Weboberfläche der Waage unter „Einstellungen“ auf „Nach Update suchen“ klicken.</p>
+<h2 lang="de">Spätere Updates</h2>
+<h2 lang="en">Later updates</h2>
+<p lang="de">Dafür brauchst du kein Kabel mehr: In der Weboberfläche der Waage unter „Einstellungen“ auf „Nach Update suchen“ klicken.</p>
+<p lang="en">You no longer need a cable: in the web interface of the scale, click “Check for updates” under “Settings”.</p>
 
-<footer>Aufbauend auf der Filament-Rollenwaage 6.7 von e2mars82, MIT-Lizenz.</footer>
+<footer><span lang="de">Aufbauend auf der Filament-Rollenwaage 6.7 von e2mars82, MIT-Lizenz.</span><span lang="en">Based on the filament scale 6.7 by e2mars82, MIT license.</span></footer>
 </main>
 <script>
+const page=document.documentElement,names={de:'Filamentwaage installieren',en:'Install the filament scale'};
+document.title=names[page.lang];
+document.querySelector('#lang').onclick=()=>{page.lang=page.lang==='de'?'en':'de';document.title=names[page.lang]};
 fetch('manifest.json').then(r=>r.json()).then(m=>{document.querySelector('#version').textContent='Version: '+m.version}).catch(()=>{});
 </script>
 </body>

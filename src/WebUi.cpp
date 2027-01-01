@@ -6,6 +6,7 @@
 extern const char SETTINGS_SPOOLMAN[];
 extern const char SPOOLMAN_HINT[];
 extern const char CALIBRATE_HINT[];
+extern const char SETTINGS_LANGUAGE[];
 
 const char INVENTORY_STATUS[] PROGMEM=R"HTML(
 <script>
@@ -118,6 +119,24 @@ const char INVENTORY_STATUS[] PROGMEM=R"HTML(
 })();
 </script>)HTML";
 
+// Sendet die Teile einer Seite nacheinander direkt aus dem Flash. Ein
+// AsyncResponseStream bräuchte die ganze Seite am Stück im RAM und schneidet sie
+// ohne Fehlermeldung ab, wenn kein so großer Block mehr frei ist.
+void sendPage(AsyncWebServerRequest *q,std::vector<const char*> parts) {
+  size_t part=0,offset=0;
+  q->send(q->beginChunkedResponse("text/html; charset=utf-8",[parts,part,offset](uint8_t *out,size_t size,size_t) mutable -> size_t {
+    size_t filled=0;
+    while(filled<size && part<parts.size()) {
+      const size_t length=strnlen(parts[part]+offset,size-filled);
+      memcpy(out+filled,parts[part]+offset,length);
+      filled+=length;
+      offset+=length;
+      if(!parts[part][offset]) { ++part;offset=0; }
+    }
+    return filled;
+  }));
+}
+
 // Aktueller Zustand für die AJAX-Statusanzeige im WebUI.
 String statusJson()  {
   Roll*r=findRoll(activeId);
@@ -141,61 +160,67 @@ void web()  {
   });
   inventoryRoutes();
   spoolmanRoutes();
+  languageRoutes();
 #ifdef SPOOLMAN_TEST
   testRoutes();
 #endif
   if(spoolmanMode())spoolmanPages();  // zuerst registriert, ersetzt "/" und "/spools"
   server.on("/",HTTP_GET,[](AsyncWebServerRequest*q) {
     if(wifiSetupMode) {
+      languageFromBrowser(q);
       q->send(200,"text/html; charset=utf-8",WIFI_SETUP);
       return;
     }
-    AsyncResponseStream*r=q->beginResponseStream("text/html; charset=utf-8");
-    r->print(DASHBOARD3);
-    r->print(COLOR_STYLE);
-    r->print(WEB_ACTIONS);
-    r->print(WEB_CUSTOM_OPTIONS);
-    r->print(WEB_EDIT_PRESERVE);
-    r->print(WEB_LOCK_EDIT_DROPDOWNS);
-    r->print(WEB_ACTIVE_HIGHLIGHT);
-    r->print(WEB_SPOOL_WEIGHT);
-    r->print(WEB_SPOOL_TYPES);
-    r->print(WEB_SPOOL_NAV);
-    r->print(WEB_WEIGHT_FORMAT);
-    if(!scaleCalibrated())r->print(CALIBRATE_HINT);
-    if(!serverMode())r->print(SPOOLMAN_HINT);
-    r->print(INVENTORY_STATUS);
-    q->send(r);
+    std::vector<const char*> parts;
+    parts.push_back(DASHBOARD3);
+    parts.push_back(COLOR_STYLE);
+    parts.push_back(WEB_ACTIONS);
+    parts.push_back(WEB_CUSTOM_OPTIONS);
+    parts.push_back(WEB_EDIT_PRESERVE);
+    parts.push_back(WEB_LOCK_EDIT_DROPDOWNS);
+    parts.push_back(WEB_ACTIVE_HIGHLIGHT);
+    parts.push_back(WEB_SPOOL_WEIGHT);
+    parts.push_back(WEB_SPOOL_TYPES);
+    parts.push_back(WEB_SPOOL_NAV);
+    parts.push_back(WEB_WEIGHT_FORMAT);
+    if(!scaleCalibrated())parts.push_back(CALIBRATE_HINT);
+    if(!serverMode())parts.push_back(SPOOLMAN_HINT);
+    parts.push_back(INVENTORY_STATUS);
+    sendPage(q,parts);
   });
   server.on("/spools",HTTP_GET,[](AsyncWebServerRequest*q) {
-    auto *r=q->beginResponseStream("text/html; charset=utf-8");
-    r->print(SPOOLS_PAGE);
-    r->print(INVENTORY_STATUS);
-    q->send(r);
+    std::vector<const char*> parts;
+    parts.push_back(SPOOLS_PAGE);
+    parts.push_back(INVENTORY_STATUS);
+    sendPage(q,parts);
   });
   server.on("/setup",HTTP_GET,[](AsyncWebServerRequest*q) {
+    if(wifiSetupMode)languageFromBrowser(q);
     q->send(200,"text/html; charset=utf-8",WIFI_SETUP);
   });
   server.on("/settings",HTTP_GET,[](AsyncWebServerRequest*q) {
-    AsyncResponseStream*r=q->beginResponseStream("text/html; charset=utf-8");
-    r->print(SETTINGS);
-    r->print(SETTINGS_EXT);
-    r->print(SETTINGS_SPOOLMAN);
-    r->print(SETTINGS_SYNC);
-    r->print(SETTINGS_NET);
-    r->print(SETTINGS_NTP_VALUE);
-    r->print(SETTINGS_TOUCH);
-    r->print(SETTINGS_WEIGHT_FORMAT);
-    r->print("<script type=\"application/json\" id=\"rgbLedTexts\">");
-    r->print(LangDE::LED_UI_JSON);
-    r->print("</script>");
-    r->print(SETTINGS_LED);
-    r->printf("<script>const FW_VERSION='%s',UPDATE_URL='%s';</script>",FIRMWARE_VERSION,UPDATE_URL);
-    r->print(SETTINGS_UPDATE);
-    r->print(SETTINGS_HX711);
-    r->print(INVENTORY_STATUS);
-    r->printf("<p>Firmware-Version: %s</p>",FIRMWARE_VERSION);
-    q->send(r);
+    static const String version=String("<script>const FW_VERSION='")+FIRMWARE_VERSION+"',UPDATE_URL='"+UPDATE_URL+"';</script>";
+    static const String footer=String("<p>Firmware-Version: ")+FIRMWARE_VERSION+"</p>";
+    std::vector<const char*> parts;
+    parts.push_back(SETTINGS);
+    parts.push_back(SETTINGS_EXT);
+    parts.push_back(SETTINGS_SPOOLMAN);
+    parts.push_back(SETTINGS_LANGUAGE);
+    parts.push_back(SETTINGS_SYNC);
+    parts.push_back(SETTINGS_NET);
+    parts.push_back(SETTINGS_NTP_VALUE);
+    parts.push_back(SETTINGS_TOUCH);
+    parts.push_back(SETTINGS_WEIGHT_FORMAT);
+    parts.push_back("<script type=\"application/json\" id=\"rgbLedTexts\">");
+    parts.push_back(tr(LangDE::LED_UI_JSON,LangEN::LED_UI_JSON));
+    parts.push_back("</script>");
+    parts.push_back(SETTINGS_LED);
+    parts.push_back(version.c_str());
+    parts.push_back(SETTINGS_UPDATE);
+    parts.push_back(SETTINGS_HX711);
+    parts.push_back(INVENTORY_STATUS);
+    parts.push_back(footer.c_str());
+    sendPage(q,parts);
   });
   server.on("/api/status",HTTP_GET,[](AsyncWebServerRequest*q) {
     InventoryLock inventory;
@@ -211,6 +236,7 @@ void web()  {
       q->send(400);
       return;
     }
+    languageSet(english.load());  // bei der Einrichtung erkannte Sprache behalten
     preferences.putString("ssid",ssid);
     preferences.putString("pass",pass);
     debugPrintf("[WLAN] Zugang fuer %s gespeichert; Neustart\n",ssid.c_str());

@@ -25,6 +25,7 @@ void setup()  {
   SPI.begin(PIN_SPI_SCK,PIN_SPI_MISO,PIN_SPI_MOSI);
   initStatusLed();
   preferences.begin("filament",false);
+  languageLoad();
   spoolmanLoadConfig();
   autoWeighLoad();
   displayMinutes=preferences.getUInt("lcdMinutes",5);

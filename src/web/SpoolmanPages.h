@@ -1,7 +1,7 @@
 #pragma once
 
 // Startseite im Spoolman-Betrieb. Fremde Texte nur per textContent einsetzen.
-const char SPOOLMAN_DASHBOARD[] PROGMEM = R"HTML(<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Filamentwaage</title>
+const char SPOOLMAN_DASHBOARD[] PROGMEM = R"HTML(<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Filamentwaage</title><script src=/lang.js></script>
 <style>
 *{box-sizing:border-box}body{font:16px system-ui;margin:0;background:#f5f7fb;color:#102a56}
 header{padding:18px 20px;background:#173b78;color:#fff;display:flex;justify-content:space-between;align-items:center}
@@ -38,7 +38,7 @@ li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bot
 const $=id=>document.getElementById(id);
 let spools=[],state={},sending=false,wasBusy=false,shownTag=null,shownOpen='';
 const title=s=>'Nr. '+s.id+' · '+[s.maker,s.material,s.name].filter(Boolean).join(' · ');
-const grams=v=>v==null?'–':Number(v).toFixed(state.decimals||0).replace('.',',')+' g';
+const grams=v=>v==null?'–':Number(v).toFixed(state.decimals||0).replace('.',window.EN?'.':',')+' g';
 let loading=false,loaded=false;
 async function loadSpools(){
   if(loading)return;

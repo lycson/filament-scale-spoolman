@@ -117,7 +117,7 @@ String formatWeightLcd(float value) {
   // Verhindert -0 bzw. -0,0 durch minimale Messabweichungen um den Nullpunkt.
   if(fabsf(value)<(weightDecimals?0.05F:0.5F))value=0.0F;
   String text(value,static_cast<unsigned int>(weightDecimals));
-  text.replace(".",",");
+  if(!english.load())text.replace(".",",");
   // String() füllt ganze Zahlen auf zwei Stellen auf, "0" stünde sonst zu weit rechts.
   text.trim();
   return text;
@@ -177,11 +177,11 @@ static String currentAlert() {
   // Nach einem WLAN-Ausfall bekommt Spoolman wieder die volle Frist.
   if(!wifi || spoolmanOnline())serverOk=now;
   if(sampleFresh())scaleOk=now;
-  if(now-wifiOk>GRACE_MS)return spoolmanMode()?"WLAN getrennt - Wiegungen werden gemerkt":"WLAN getrennt";
-  if(spoolmanMode() && now-serverOk>GRACE_MS)return "Spoolman antwortet nicht - Wiegungen gemerkt";
+  if(now-wifiOk>GRACE_MS)return spoolmanMode()?tr("WLAN getrennt - Wiegungen werden gemerkt","No Wi-Fi - weighings are kept"):tr("WLAN getrennt","No Wi-Fi");
+  if(spoolmanMode() && now-serverOk>GRACE_MS)return tr("Spoolman antwortet nicht - Wiegungen gemerkt","Spoolman not responding - weighings are kept");
   // Ohne Rolle steht dieser Hinweis schon groß im Hauptfeld.
-  if(ENABLE_HX711 && activeId.length() && now-scaleOk>GRACE_MS)return "Waegezelle antwortet nicht - Kabel pruefen";
-  if(ENABLE_PN532 && nfcGivenUp())return "NFC-Leser fehlt: Kabel, Schalter (I2C) pruefen";
+  if(ENABLE_HX711 && activeId.length() && now-scaleOk>GRACE_MS)return tr("Waegezelle antwortet nicht - Kabel pruefen","Load cell not responding - check wires");
+  if(ENABLE_PN532 && nfcGivenUp())return tr("NFC-Leser fehlt: Kabel, Schalter (I2C) pruefen","No NFC reader: check wires, switches (I2C)");
   return "";
 }
 static String shownAlert;
@@ -191,29 +191,29 @@ static void drawAlert() {
 }
 // Freies Feld im Spoolman-Betrieb: führt durch Auflegen und Ausrichten.
 static void drawGuide() {
-  const char *head="Rolle auflegen";
+  const char *head=tr("Rolle auflegen","Place a spool");
   const char *line="";
-  if(!sampleFresh()) { head="Keine Messwerte";line="Waegezelle antwortet nicht. Kabel pruefen."; }
-  else if(!scaleCalibrated()) { head="Erst kalibrieren";line="Bekanntes Gewicht holen, KALIBRIEREN tippen."; }
-  else if(autoWeighPhase()==AutoPhase::Search) { head="Tag ausrichten";line="Rolle langsam drehen, Tag zum Leser."; }
+  if(!sampleFresh()) { head=tr("Keine Messwerte","No readings");line=tr("Waegezelle antwortet nicht. Kabel pruefen.","Load cell not responding. Check wires."); }
+  else if(!scaleCalibrated()) { head=tr("Erst kalibrieren","Calibrate first");line=tr("Bekanntes Gewicht holen, KALIBRIEREN tippen.","Get a known weight, then tap CALIBRATE."); }
+  else if(autoWeighPhase()==AutoPhase::Search) { head=tr("Tag ausrichten","Align the tag");line=tr("Rolle langsam drehen, Tag zum Leser.","Turn the spool slowly, tag to reader."); }
   else if(autoWeighPhase()==AutoPhase::NoTag) { 
-    head=nfcGivenUp()?"Welche Spule liegt auf?":"Kein Tag gefunden";
-    line=nfcGivenUp()?"SPULE WAEHLEN tippen.":"SUCHEN: noch einmal. LISTE: Spule waehlen.";
+    head=nfcGivenUp()?tr("Welche Spule liegt auf?","Which spool is it?"):tr("Kein Tag gefunden","No tag found");
+    line=nfcGivenUp()?tr("SPULE WAEHLEN tippen.","Tap CHOOSE SPOOL."):tr("SUCHEN: noch einmal. LISTE: Spule waehlen.","SEARCH: try again. LIST: choose spool.");
   }
-  else if(liveWeight<-20) { head="Nullpunkt falsch";line="Waage leeren und TARA tippen."; }
+  else if(liveWeight<-20) { head=tr("Nullpunkt falsch","Zero is off");line=tr("Waage leeren und TARA tippen.","Empty the scale and tap TARE."); }
   screen.print(head);
   label(line,22,219,C_MUTED);
   String text;
   bool ok=false;
   if(autoWeighPhase()==AutoPhase::Empty && spoolmanResultFor(autoWeighLastTag(),text,ok)) {
-    label("LETZTE ROLLE",22,258);
+    label(tr("LETZTE ROLLE","LAST SPOOL"),22,258);
     label(text.substring(0,46),22,274,ok?C_GREEN:C_ORANGE);
   }
 }
 void draw()  {
   if(menuActive()) { menuDraw();return; }
   if(spoolMenu) {
-    screen.fillScreen(C_BG);screen.setTextColor(C_TEXT);screen.setTextSize(2);screen.setCursor(22,30);screen.print("Spulengewicht");screen.setTextSize(1);screen.setCursor(22,55);screen.print("Wert fuer aktive Rolle waehlen");
+    screen.fillScreen(C_BG);screen.setTextColor(C_TEXT);screen.setTextSize(2);screen.setCursor(22,30);screen.print(tr("Spulengewicht","Spool weight"));screen.setTextSize(1);screen.setCursor(22,55);screen.print(tr("Wert fuer aktive Rolle waehlen","Choose the value for this roll"));
     if(spoolOffset>=spoolTypes.size())spoolOffset=0;
     for(size_t i=spoolOffset;i<spoolTypes.size()&&i<spoolOffset+6;i++) {
       int bx=20+(i%2)*150,by=90+((i-spoolOffset)/2)*85;
@@ -222,11 +222,11 @@ void draw()  {
       screen.setTextSize(2);screen.setCursor(bx+8,by+10);screen.print(spoolTypes[i].name.substring(0,10));
       screen.setTextSize(1);screen.setCursor(bx+8,by+43);screen.printf("%.0f g",spoolTypes[i].weight);
     }
-    if(spoolOffset)button(20,350,95,44,"Zurueck",C_BLUE);
-    if(spoolOffset+6<spoolTypes.size())button(205,350,95,44,"Weiter",C_BLUE);
+    if(spoolOffset)button(20,350,95,44,tr("Zurueck","Back"),C_BLUE);
+    if(spoolOffset+6<spoolTypes.size())button(205,350,95,44,tr("Weiter","Next"),C_BLUE);
     screen.setTextSize(1);screen.setCursor(135,368);
     screen.printf("%u / %u",unsigned(spoolOffset/6+1),unsigned((spoolTypes.size()+5)/6));
-    button(20,410,280,44,"Abbrechen",C_PANEL);
+    button(20,410,280,44,tr("Abbrechen","Cancel"),C_PANEL);
     return;
   }
   if(touchCalStep<4)  {
@@ -234,16 +234,16 @@ void draw()  {
     screen.setTextColor(C_TEXT);
     screen.setTextSize(2);
     screen.setCursor(18,175);
-    screen.print("Touch kalibrieren");
+    screen.print(tr("Touch kalibrieren","Calibrate touch"));
     screen.setTextSize(1);
     screen.setCursor(18,205);
-    screen.print(touchCalRetry?"Zu ungenau. Bitte noch einmal, mit Stift.":"Kreuz genau in der Mitte antippen");
+    screen.print(touchCalRetry?tr("Zu ungenau. Bitte noch einmal, mit Stift.","Not accurate enough. Try again with a stylus."):tr("Kreuz genau in der Mitte antippen","Tap the exact center of the cross"));
     int x=TOUCH_CAL_X[touchCalStep],y=TOUCH_CAL_Y[touchCalStep];
     screen.drawCircle(x,y,18,C_ORANGE);
     screen.drawFastHLine(x-25,y,51,C_ORANGE);
     screen.drawFastVLine(x,y-25,51,C_ORANGE);
     screen.setCursor(18,230);
-    screen.printf("Punkt %d von 4",touchCalStep+1);
+    screen.printf(tr("Punkt %d von 4","Point %d of 4"),touchCalStep+1);
     return;
   }
   screen.fillScreen(C_BG);
@@ -259,7 +259,7 @@ void draw()  {
   drawAlert();
   screen.fillRoundRect(10,48,145,96,10,C_PANEL);
   screen.fillRoundRect(165,48,145,96,10,C_PANEL);
-  label("GESAMTGEWICHT",22,62);
+  label(tr("GESAMTGEWICHT","TOTAL WEIGHT"),22,62);
   for(auto &t:liveTexts)t.shown="";
   searchShown=-1;
   drawLive(liveTexts[0],shownWeight(calmWeight()));
@@ -270,11 +270,11 @@ void draw()  {
   screen.fillRoundRect(10,156,300,170,10,C_PANEL);
   if(r) {
     if(spoolmanMode()) {
-      label("SPULE "+r->spoolType+" - LEER "+String(r->spoolWeight,0)+" g",22,170,C_GREEN);
+      label(String(tr("SPULE ","SPOOL "))+r->spoolType+tr(" - LEER "," - EMPTY ")+String(lroundf(r->spoolWeight))+" g",22,170,C_GREEN);
       screen.fillRoundRect(226,164,74,36,8,color565(r->color));
       screen.drawRoundRect(226,164,74,36,8,C_TEXT);
     } else {
-      label(tagQueued(activeId)?"NEUE ROLLE - SYNC OFFEN":inventoryWritable()?"AKTIVE ROLLE":"NFC ERKANNT - NUR LESEN",22,170,C_GREEN);
+      label(tagQueued(activeId)?tr("NEUE ROLLE - SYNC OFFEN","NEW ROLL - SYNC PENDING"):inventoryWritable()?tr("AKTIVE ROLLE","ACTIVE ROLL"):tr("NFC ERKANNT - NUR LESEN","NFC FOUND - READ ONLY"),22,170,C_GREEN);
       screen.fillCircle(286,178,10,color565(r->color));
       screen.drawCircle(286,178,10,C_TEXT);
     }
@@ -297,17 +297,17 @@ void draw()  {
       screen.print(r->material);
       screen.setCursor(22,229);
       screen.print(r->maker);
-      label("SPULE: "+r->spoolType,190,222);
-      label(String(r->spoolWeight,0)+" g Offset",190,232);
+      label(String(tr("SPULE: ","SPOOL: "))+r->spoolType,190,222);
+      label(String(lroundf(r->spoolWeight))+" g Offset",190,232);
     }
-    label(spoolmanMode()?"DIFFERENZ ZU SPOOLMAN":"VERBRAUCH SEIT LETZTER WIEGUNG",22,258);
+    label(spoolmanMode()?tr("DIFFERENZ ZU SPOOLMAN","DIFFERENCE TO SPOOLMAN"):tr("VERBRAUCH SEIT LETZTER WIEGUNG","USED SINCE LAST WEIGHING"),22,258);
     String note;
     bool noteOk=false;
     if(spoolmanMode()) {
       bool show=autoWeighNote(note,noteOk);
       if(!show && spoolmanResultFor(activeId,note,noteOk)) {
         show=true;
-        if(noteOk && note.length()<=30 && !note.startsWith("Wird "))note+=" - Rolle abnehmen";
+        if(noteOk && note.length()<=30 && !note.endsWith("..."))note+=tr(" - Rolle abnehmen"," - remove spool");
       }
       if(show)label(note.substring(0,47),22,306,noteOk?C_GREEN:C_ORANGE);
     }
@@ -320,7 +320,7 @@ void draw()  {
     screen.setTextSize(2);
     screen.setCursor(22,190);
     if(activeId.length()) {
-      screen.print("NFC erkannt");
+      screen.print(tr("NFC erkannt","NFC tag found"));
       screen.setTextSize(1);
       screen.setCursor(22,219);
       screen.print(activeId.substring(0,42));
@@ -331,35 +331,35 @@ void draw()  {
         screen.setTextColor(resultGood?C_GREEN:C_ORANGE);
         screen.print(result.substring(0,46));
       }
-      else screen.print(spoolmanMode()?(inventoryWritable()?String("Unbekannt - bitte Spule zuordnen"):spoolmanMessage().substring(0,42)).c_str():waitForRemoval?"Rolle bitte abnehmen":!tagIdReliable?"Tag-Daten nicht lesbar":!inventoryWritable()?"Bestand gesperrt - nur Anzeige":"Neue Rolle: Auswahl im WebUI");
+      else screen.print(spoolmanMode()?(inventoryWritable()?String(tr("Unbekannt - bitte Spule zuordnen","Unknown - please assign a spool")):spoolmanMessage().substring(0,42)).c_str():waitForRemoval?tr("Rolle bitte abnehmen","Please remove the roll"):!tagIdReliable?tr("Tag-Daten nicht lesbar","Tag data not readable"):!inventoryWritable()?tr("Bestand gesperrt - nur Anzeige","Inventory locked - display only"):tr("Neue Rolle: Auswahl im WebUI","New roll: choose in the web page"));
     } else if(spoolmanMode())drawGuide();
-    else screen.print("NFC-Tag an Leser halten");
+    else screen.print(tr("NFC-Tag an Leser halten","Hold tag to reader"));
   }
-  button(6,344,74,62,"TARA",C_GREEN);
+  button(6,344,74,62,tr("TARA","TARE"),C_GREEN);
   // Ohne aktive Rolle ist kein Spulengewicht wählbar. Die frei werdende Fläche
   // nutzt der größere Wiegen-Button; NFC-Tags werden weiterhin automatisch gelesen.
-  if(!scaleCalibrated() && (r || !spoolmanMode() || !activeId.length()))button(84,344,230,62,"KALIBRIEREN",C_ORANGE);
+  if(!scaleCalibrated() && (r || !spoolmanMode() || !activeId.length()))button(84,344,230,62,tr("KALIBRIEREN","CALIBRATE"),C_ORANGE);
   else if(r && isManualTag(activeId)) {
-    button(84,344,146,62,"SENDEN",inventoryWritable()?C_GREEN:C_MUTED);
-    button(236,344,78,62,"LISTE",C_BLUE);
+    button(84,344,146,62,tr("SENDEN","SEND"),inventoryWritable()?C_GREEN:C_MUTED);
+    button(236,344,78,62,tr("LISTE","LIST"),C_BLUE);
   }
-  else if(r && spoolmanMode())button(84,344,230,62,"WIEGEN",inventoryWritable()?C_GREEN:C_MUTED);
+  else if(r && spoolmanMode())button(84,344,230,62,tr("WIEGEN","WEIGH"),inventoryWritable()?C_GREEN:C_MUTED);
   else if(r) {
-    button(84,344,152,62,"WIEGEN",inventoryWritable()?C_GREEN:C_MUTED);
-    button(240,344,74,62,"SPULE",inventoryWritable()?C_BLUE:C_MUTED);
+    button(84,344,152,62,tr("WIEGEN","WEIGH"),inventoryWritable()?C_GREEN:C_MUTED);
+    button(240,344,74,62,tr("SPULE","SPOOL"),inventoryWritable()?C_BLUE:C_MUTED);
   }
-  else if(spoolmanMode() && activeId.length())button(84,344,230,62,"ZUORDNEN",inventoryWritable()?C_BLUE:C_MUTED);
+  else if(spoolmanMode() && activeId.length())button(84,344,230,62,tr("ZUORDNEN","ASSIGN"),inventoryWritable()?C_BLUE:C_MUTED);
   else if(spoolmanMode() && autoWeighPhase()==AutoPhase::NoTag && sampleFresh()) {
-    if(nfcGivenUp())button(84,344,230,62,"SPULE WAEHLEN",C_BLUE);
+    if(nfcGivenUp())button(84,344,230,62,tr("SPULE WAEHLEN","CHOOSE SPOOL"),C_BLUE);
     else {
-      button(84,344,112,62,"SUCHEN",C_BLUE);
-      button(202,344,112,62,"LISTE",C_BLUE);
+      button(84,344,112,62,tr("SUCHEN","SEARCH"),C_BLUE);
+      button(202,344,112,62,tr("LISTE","LIST"),C_BLUE);
     }
   }
-  else button(84,344,230,62,"WIEGEN",C_MUTED);
-  button(6,412,308,38,"MENUE",C_PANEL);
+  else button(84,344,230,62,tr("WIEGEN","WEIGH"),C_MUTED);
+  button(6,412,308,38,tr("MENUE","MENU"),C_PANEL);
   if(spoolmanMode() && spoolmanPending())
-    label(String(spoolmanPending())+(spoolmanPending()==1?" Wiegung offen":" Wiegungen offen"),112,458,C_ORANGE);
+    label(String(spoolmanPending())+(spoolmanPending()==1?tr(" Wiegung offen"," weighing pending"):tr(" Wiegungen offen"," weighings pending")),112,458,C_ORANGE);
   screen.setTextSize(1);
   screen.setTextColor(C_MUTED);
   screen.setCursor(10,458);
@@ -412,7 +412,7 @@ void drawLiveWeight() {
       if(int(left)!=searchShown) {
         searchShown=left;
         screen.fillRect(20,240,280,40,C_PANEL);
-        label("Suche noch "+String(left)+" s",22,242,C_ORANGE);
+        label(String(tr("Suche noch ","Searching, "))+String(left)+tr(" s"," s left"),22,242,C_ORANGE);
         screen.drawRect(22,258,276,12,C_MUTED);
         screen.fillRect(24,260,272*left/30,8,C_ORANGE);
       }
@@ -624,7 +624,7 @@ void touchAt(int x,int y) {
   Roll*r=findRoll(activeId);
   if(x<80) {
     debugPrintln("[TOUCH] Button: Tara");
-    buttonPressed(6,344,74,62,"TARA");
+    buttonPressed(6,344,74,62,tr("TARA","TARE"));
     if(ENABLE_HX711) {
       tareRequested.store(true);
       debugPrintln("[HX711] Tara vorgemerkt für den nächsten sicheren Messwert");
@@ -639,8 +639,8 @@ void touchAt(int x,int y) {
   }
   if(spoolmanMode()) {
     debugPrintln("[TOUCH] Button: Wiegen (Spoolman)");
-    if(isManualTag(activeId))buttonPressed(84,344,146,62,"SENDEN");
-    else buttonPressed(84,344,230,62,"WIEGEN");
+    if(isManualTag(activeId))buttonPressed(84,344,146,62,tr("SENDEN","SEND"));
+    else buttonPressed(84,344,230,62,tr("WIEGEN","WEIGH"));
     spoolmanWeighFromTouch(activeId);
     autoWeighManual();
     draw();
@@ -648,7 +648,7 @@ void touchAt(int x,int y) {
   }
   if(x>=80 && x<240) {
     debugPrintln("[TOUCH] Button: Wiegen");
-    buttonPressed(84,344,r?152:230,62,"WIEGEN");
+    buttonPressed(84,344,r?152:230,62,tr("WIEGEN","WEIGH"));
     if(r) {
       r->previous=r->weight;
       r->weight=max(0.0F,liveWeight-r->spoolWeight);
@@ -662,7 +662,7 @@ void touchAt(int x,int y) {
   }
   if(r && x>=240) {
     debugPrintln("[TOUCH] Button: Spulengewicht");
-    buttonPressed(240,344,74,62,"SPULE");
+    buttonPressed(240,344,74,62,tr("SPULE","SPOOL"));
     spoolOffset=0;
     spoolMenu=true;
     draw();

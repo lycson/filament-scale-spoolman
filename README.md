@@ -1,5 +1,7 @@
 # Filamentwaage für Spoolman
 
+**Deutsch** · [English](README.en.md)
+
 Rolle auflegen, kurz warten, fertig: Die Waage erkennt die Rolle an ihrem NFC-Tag, wiegt sie und trägt den Rest in [Spoolman](https://github.com/Donkie/Spoolman) ein.
 
 ![Fertig aufgebaute Filamentwaage mit Auflage links und Display rechts](docs/bilder/waage.jpg)
@@ -10,6 +12,7 @@ Rolle auflegen, kurz warten, fertig: Die Waage erkennt die Rolle an ihrem NFC-Ta
 - **Neue Rollen an der Waage anlegen:** unbekannten Tag auflegen und zuordnen.
 - **Keine Wiegung geht verloren:** Ist Spoolman nicht erreichbar, merkt sich die Waage den Wert und sendet ihn später.
 - **Updates ohne Kabel:** per Knopf in der Weboberfläche.
+- **Deutsch und Englisch:** jederzeit umschaltbar.
 
 Die Firmware baut auf der [Filament-Waage von e2mars82](https://github.com/e2mars82/Filament-Waage) auf. Dort wird die Waage mit dem Server Spulenwerk genutzt. Das geht hier weiterhin, siehe [Betrieb mit Spulenwerk](docs/spulenwerk.md).
 
@@ -65,6 +68,8 @@ Die Wägezelle kommt an den HX711: Rot an E+, Schwarz an E−, Weiß an A−, Gr
 4. Unten rechts auf dem Display steht jetzt ihre Adresse. Diese im Browser öffnen.
 5. Unter **Einstellungen → Spoolman** die Adresse deines Spoolman eintragen, zum Beispiel `http://192.168.178.5:7912`.
 
+Die Sprache übernimmt die Waage bei dieser Einrichtung vom Handy. Später änderst du sie am Display unter **MENUE → Sprache/Language** oder im Browser unter **Einstellungen**.
+
 ## 4. Kalibrieren
 
 Vorher zeigt die Waage kein Gewicht an.
@@ -102,7 +107,7 @@ Rolle auflegen, **SPULE WAEHLEN** tippen, die Spule aussuchen und senden.
 
 ## Einstellungen
 
-Am Display unter **MENUE**: kalibrieren, automatisches Wiegen, Helligkeit, Abschaltzeit, Status-LED, Nachkommastelle und Neustart. WLAN, Spoolman und Updates stehen in der Weboberfläche unter **Einstellungen**.
+Am Display unter **MENUE**: kalibrieren, automatisches Wiegen, Helligkeit, Abschaltzeit, Status-LED, Nachkommastelle, Sprache und Neustart. WLAN, Spoolman und Updates stehen in der Weboberfläche unter **Einstellungen**.
 
 **Updates:** unter **Einstellungen → OTA-Firmware-Update** auf **Nach Update suchen** klicken. WLAN und Kalibrierung bleiben erhalten.
 

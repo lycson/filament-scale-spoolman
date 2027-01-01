@@ -390,7 +390,7 @@ bool privateAddressAllowed(const String &address) { return privateAddress(addres
 int inventoryResult() { return blocked ? 507 : pending.length() ? 202 : 200; }
 bool inventoryWritable() { if(spoolmanMode())return spoolmanIdle(); return !blocked && !unlinking && (!remote || (ready && !pending.length())); }
 void inventoryChanged() { if(remote && inventoryWritable())queueSnapshot(); }
-void refreshInventoryDisplay() { if(spoolmanTakeRepaint())repaint=true; if(repaint) { repaint=false; draw(); } }
+void refreshInventoryDisplay() { if(spoolmanTakeRepaint() | languageTakeRepaint())repaint=true; if(repaint) { repaint=false; draw(); } }
 
 void beginInventory() {
   mutex=xSemaphoreCreateRecursiveMutex();

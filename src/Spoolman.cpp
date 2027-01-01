@@ -14,7 +14,8 @@ constexpr float MIN_GROSS_G=5.0F;
 // Zusatzfeld für Spoolman-Versionen ohne eigene Tag-Schnittstelle.
 constexpr char FIELD[]="nfc_id";
 // Platzhalter für neue Rollen. Das richtige Filament wählt man danach in Spoolman.
-constexpr char NEW_NAME[]="Neue Rolle";
+constexpr char NEW_DE[]="Neue Rolle",NEW_EN[]="New spool";
+bool isNewName(const String &name) { return name==NEW_DE || name==NEW_EN; }
 
 struct Spool {
   int id=0;
@@ -53,7 +54,7 @@ String cacheText,cacheTags;
 uint32_t cacheAt=0;
 Job job;
 bool ready=false,failed=false,truncated=false,refreshNow=false,repaint=false;
-String message="Verbinde ...";
+String message;
 String resultTag,resultText;
 String reportedTag;          // zuletzt an Spoolman gemeldeter Tag
 bool scanSupported=true;     // erst ab Spoolman-Versionen mit Tag-Schnittstelle
@@ -181,14 +182,14 @@ Reply request(const char *method,const String &path,const String &body,JsonDocum
 bool transient(const Reply &r) { return r.status<=0 || r.status>=500; }
 
 String describe(const Reply &r) {
-  if(r.status<=0)return "Spoolman antwortet nicht";
-  if(r.error=="Initial weight is not set.")return "Anfangsgewicht fehlt in Spoolman";
+  if(r.status<=0)return tr("Spoolman antwortet nicht","Spoolman not responding");
+  if(r.error=="Initial weight is not set.")return tr("Anfangsgewicht fehlt in Spoolman","Initial weight missing in Spoolman");
   if(r.error.length())return ascii(r.error).substring(0,90);
-  if(r.status>=200 && r.status<300)return "Antwort nicht lesbar";
+  if(r.status>=200 && r.status<300)return tr("Antwort nicht lesbar","Response not readable");
   return "HTTP "+String(r.status);
 }
 
-bool isPlaceholder(const Spool &s) { return s.name==NEW_NAME && !s.material.length() && !s.maker.length(); }
+bool isPlaceholder(const Spool &s) { return isNewName(s.name) && !s.material.length() && !s.maker.length(); }
 
 // Mit InventoryLock: Bestand für LCD und Tag-Erkennung bereitstellen.
 void publish() {
@@ -196,14 +197,14 @@ void publish() {
   const auto add=[&](const Spool &s,const String &id) {
     Roll r;
     r.id=id;
-    r.material=s.material.length()?ascii(s.material).substring(0,20):isPlaceholder(s)?String(NEW_NAME):String("Unbekannt");
-    r.maker=s.maker.length()?ascii(s.maker).substring(0,13):String("Unbekannt");
+    r.material=s.material.length()?ascii(s.material).substring(0,20):isPlaceholder(s)?String(tr(NEW_DE,NEW_EN)):String(tr("Unbekannt","Unknown"));
+    r.maker=s.maker.length()?ascii(s.maker).substring(0,13):String(tr("Unbekannt","Unknown"));
     r.color=s.color;
     r.weight=r.previous=s.remaining;
     r.spoolWeight=s.tare;
-    r.spoolType="Nr. "+String(s.id);
+    r.spoolType=String(tr("Nr. ","No. "))+String(s.id);
     r.name=ascii(s.name);
-    if(isPlaceholder(s)) { r.maker="";r.name="Noch kein Filament"; }
+    if(isPlaceholder(s)) { r.maker="";r.name=tr("Noch kein Filament","No filament yet"); }
     next.push_back(r);
   };
   for(const auto &s:spools) {
@@ -263,7 +264,7 @@ String keepForLater(const Job &j) {
   for(auto it=pending.begin();it!=pending.end();++it)if(it->spool==j.spool) { pending.erase(it);break; }
   pending.push_back({j.spool,j.tag,j.gross,j.used,""});
   repaint=true;
-  return savePending()?"Gemerkt, wird spaeter gesendet":"Gemerkt, aber nur bis zum Ausschalten!";
+  return savePending()?tr("Gemerkt, wird spaeter gesendet","Kept, will be sent later"):tr("Gemerkt, aber nur bis zum Ausschalten!","Kept, but only until power off!");
 }
 // Zugeordnete Spulen merken, damit Wiegen auch nach einem Neustart ohne
 // Spoolman geht. Gewichtsänderungen höchstens alle fünf Minuten schreiben.
@@ -339,8 +340,8 @@ void refresh() {
     spools.swap(next);
     truncated=more;
     ready=true;
-    message=truncated?"Verbunden, nur die ersten "+String(MAX_SPOOLS)+" Spulen geladen":
-                      "Verbunden, "+String(spools.size())+" Spulen";
+    message=truncated?String(tr("Verbunden, nur die ersten ","Connected, only the first "))+String(MAX_SPOOLS)+tr(" Spulen geladen"," spools loaded"):
+                      String(tr("Verbunden, ","Connected, "))+String(spools.size())+tr(" Spulen"," spools");
     publish();
     saveCache(false);
   }
@@ -391,7 +392,7 @@ String applyMeasure(const Reply &r,JsonDocument &d,const char *prefix,int spool)
         s->used=updated.used;
         publish();
       }
-      info+=": "+String(updated.remaining,0)+" g Rest"+(updated.hasTare?"":" (Leergewicht fehlt!)");
+      info+=": "+String(lroundf(updated.remaining))+tr(" g Rest"," g left")+(updated.hasTare?"":tr(" (Leergewicht fehlt!)"," (empty weight missing!)"));
     } else {
       InventoryLock guard;
       refreshNow=true;
@@ -404,8 +405,8 @@ String applyMeasure(const Reply &r,JsonDocument &d,const char *prefix,int spool)
 void runWeigh(const Job &j) {
   JsonDocument d;
   const Reply r=putMeasure(j.spool,j.gross,d);
-  if(r.status==200)finishJob(j,true,applyMeasure(r,d,"Gespeichert",j.spool));
-  else if(!transient(r))finishJob(j,false,"Nicht gespeichert: "+describe(r));
+  if(r.status==200)finishJob(j,true,applyMeasure(r,d,tr("Gespeichert","Saved"),j.spool));
+  else if(!transient(r))finishJob(j,false,String(tr("Nicht gespeichert: ","Not saved: "))+describe(r));
   else if(!retryLater(j)) {
     String text;
     { InventoryLock guard; text=keepForLater(j);failed=true;message=describe(r); }
@@ -420,7 +421,7 @@ void reportPending(const Pending &p,bool ok,const String &text) {
     for(auto &item:pending)if(item.spool==p.spool && item.gross==p.gross)item.problem=text;
     savePending();
   }
-  if(resultTag==p.tag || !resultText.length()) { resultTag=p.tag;resultOk=ok;resultText=(ok?"":"Neu wiegen: ")+text; }
+  if(resultTag==p.tag || !resultText.length()) { resultTag=p.tag;resultOk=ok;resultText=(ok?"":tr("Neu wiegen: ","Weigh again: "))+text; }
   repaint=true;
   debugPrintf("[SPOOLMAN] Offene Wiegung Nr. %d: %s\n",p.spool,text.c_str());
 }
@@ -432,19 +433,19 @@ void sendPending() {
     JsonDocument filter,current,d;
     addSpoolFilter(filter.to<JsonObject>());
     Reply r=request("GET","/api/v1/spool/"+String(p.spool),"",current,&filter);
-    if(r.status==404) { reportPending(p,false,"Spule in Spoolman geloescht");continue; }
+    if(r.status==404) { reportPending(p,false,tr("Spule in Spoolman geloescht","Spool deleted in Spoolman"));continue; }
     if(r.status!=200 || !r.parsed)return;   // beim nächsten Abruf erneut
     const Spool now=parseSpool(current.as<JsonObject>());
     if(fabsf(now.used-p.used)>0.06F) {
       // Entweder kam nur die Antwort auf die erste Übertragung nicht an, oder
       // die Spule wurde inzwischen benutzt. Dann wäre der alte Wert falsch.
       if(now.hasRemaining && fabsf(now.remaining-max(0.0F,p.gross-now.tare))<=0.11F)
-        reportPending(p,true,applyMeasure(r,current,"Gespeichert",p.spool));
-      else reportPending(p,false,"in Spoolman inzwischen geaendert");
+        reportPending(p,true,applyMeasure(r,current,tr("Gespeichert","Saved"),p.spool));
+      else reportPending(p,false,tr("in Spoolman inzwischen geaendert","changed in Spoolman meanwhile"));
       continue;
     }
     r=putMeasure(p.spool,p.gross,d);
-    if(r.status==200)reportPending(p,true,applyMeasure(r,d,"Nachgesendet",p.spool));
+    if(r.status==200)reportPending(p,true,applyMeasure(r,d,tr("Nachgesendet","Sent later"),p.spool));
     else if(transient(r))return;
     else reportPending(p,false,describe(r));
   }
@@ -494,9 +495,9 @@ void runLink(const Job &j) {
   { InventoryLock guard; refreshNow=true; }
   // Erneut melden: Ein gekoppelter Browser öffnet dann gleich die Spule.
   if(ok) { InventoryLock guard; reportedTag=""; }
-  if(!ok && j.created)finishJob(j,false,"Spule Nr. "+String(j.spool)+" angelegt, aber ohne Tag");
-  else finishJob(j,ok,ok?(j.created?"Als Spule Nr. "+String(j.spool)+" angelegt":"Mit Spule Nr. "+String(j.spool)+" verbunden"):
-      r.status==409?String("Tag gehoert in Spoolman schon zu etwas anderem"):"Nicht zugeordnet: "+describe(r));
+  if(!ok && j.created)finishJob(j,false,String(tr("Spule Nr. ","Spool no. "))+String(j.spool)+tr(" angelegt, aber ohne Tag"," created, but without tag"));
+  else finishJob(j,ok,ok?(j.created?String(tr("Als Spule Nr. ","Created as spool no. "))+String(j.spool)+tr(" angelegt",""):String(tr("Mit Spule Nr. ","Assigned to spool no. "))+String(j.spool)+tr(" verbunden","")):
+      r.status==409?String(tr("Tag gehoert in Spoolman schon zu etwas anderem","Tag is already used in Spoolman")):String(tr("Nicht zugeordnet: ","Not assigned: "))+describe(r));
 }
 
 // Tag melden. Spoolman bietet ihn dann beim Verknüpfen an und kann die Spule
@@ -531,34 +532,35 @@ int placeholderFilament(Reply &r) {
   JsonDocument list,filter;
   for(auto k:{"id","name","material"})filter[0][k]=true;
   filter[0]["vendor"]["id"]=true;
-  r=request("GET","/api/v1/filament?name=%22Neue%20Rolle%22&limit=50","",list,&filter);
+  r=request("GET","/api/v1/filament?name=%22Neue%20Rolle%22,%22New%20spool%22&limit=50","",list,&filter);
   if(r.status!=200 || !r.parsed)return 0;
   for(JsonObject f:list.as<JsonArray>())
-    if(f["name"]==NEW_NAME && !String(f["material"]|"").length() && f["vendor"].isNull())return f["id"]|0;
+    if(isNewName(f["name"]|"") && !String(f["material"]|"").length() && f["vendor"].isNull())return f["id"]|0;
   JsonDocument created,only;
   only["id"]=true;
   // Dichte und Durchmesser sind Pflicht, das Gewicht ist für spätere Wiegungen nötig.
-  r=request("POST","/api/v1/filament","{\"name\":\"Neue Rolle\",\"density\":1.24,\"diameter\":1.75,\"weight\":1000,"
-            "\"comment\":\"Platzhalter der Filament-Waage. Bei der Spule das richtige Filament auswaehlen.\"}",created,&only);
+  r=request("POST","/api/v1/filament",String("{\"name\":\"")+tr(NEW_DE,NEW_EN)+"\",\"density\":1.24,\"diameter\":1.75,\"weight\":1000,\"comment\":\""+
+            tr("Platzhalter der Filament-Waage. Bei der Spule das richtige Filament auswaehlen.",
+               "Placeholder of the filament scale. Choose the right filament for the spool.")+"\"}",created,&only);
   return r.parsed?created["id"]|0:0;
 }
 void runCreate(const Job &j) {
   // Der Bestand auf der Waage kann 30 s alt sein, deshalb direkt nachfragen.
   JsonDocument known;
   Reply r=reportScan(j.tag,known);
-  if(transient(r)) { if(!retryLater(j))finishJob(j,false,"Nicht angelegt: "+describe(r));return; }
+  if(transient(r)) { if(!retryLater(j))finishJob(j,false,String(tr("Nicht angelegt: ","Not created: "))+describe(r));return; }
   if(!r.missingRoute) {
-    if(r.status!=200 || !r.parsed) { finishJob(j,false,"Nicht angelegt: "+describe(r));return; }
+    if(r.status!=200 || !r.parsed) { finishJob(j,false,String(tr("Nicht angelegt: ","Not created: "))+describe(r));return; }
     const int spool=known["matched_spool_id"]|0;
     if(spool || (known["matched_filament_id"]|0)) {
       { InventoryLock guard; refreshNow=true; }
-      finishJob(j,spool>0,spool?"Tag gehoert schon zu Spule Nr. "+String(spool):String("Tag haengt in Spoolman an einem Filament"));
+      finishJob(j,spool>0,spool?String(tr("Tag gehoert schon zu Spule Nr. ","Tag already belongs to spool no. "))+String(spool):String(tr("Tag haengt in Spoolman an einem Filament","Tag is linked to a filament in Spoolman")));
       return;
     }
   }
   const int filament=placeholderFilament(r);
   if(!filament) {
-    if(!transient(r) || !retryLater(j))finishJob(j,false,"Nicht angelegt: "+describe(r));
+    if(!transient(r) || !retryLater(j))finishJob(j,false,String(tr("Nicht angelegt: ","Not created: "))+describe(r));
     return;
   }
   JsonDocument created,only;
@@ -568,7 +570,7 @@ void runCreate(const Job &j) {
   if(!spool) {
     // Nicht wiederholen: Kam nur die Antwort nicht an, gäbe es die Spule doppelt.
     { InventoryLock guard; refreshNow=true; }
-    finishJob(j,false,transient(r)?String("Unklar, bitte in Spoolman nachsehen"):"Nicht angelegt: "+describe(r));
+    finishJob(j,false,transient(r)?String(tr("Unklar, bitte in Spoolman nachsehen","Unclear, please check in Spoolman")):String(tr("Nicht angelegt: ","Not created: "))+describe(r));
     return;
   }
   InventoryLock guard;
@@ -592,7 +594,7 @@ void runUnlink(const Job &j) {
   if(transient(r) && retryLater(j))return;
   const bool ok=r.status>=200 && r.status<300;
   { InventoryLock guard; refreshNow=true; }
-  finishJob(j,ok,ok?String("Zuordnung geloest"):"Nicht geloest: "+describe(r));
+  finishJob(j,ok,ok?String(tr("Zuordnung geloest","Tag removed")):String(tr("Nicht geloest: ","Not removed: "))+describe(r));
 }
 
 void worker(void*) {
@@ -610,11 +612,11 @@ void worker(void*) {
         String text;
         { InventoryLock guard; text=keepForLater(current); }
         finishJob(current,true,text);
-      } else if(current.kind!=Kind::None)finishJob(current,false,"Nicht gespeichert: WLAN fehlt");
+      } else if(current.kind!=Kind::None)finishJob(current,false,tr("Nicht gespeichert: WLAN fehlt","Not saved: no Wi-Fi"));
       InventoryLock guard;
       if(!failed)repaint=true;
       failed=true;
-      message="WLAN fehlt";
+      message=tr("WLAN fehlt","No Wi-Fi");
       first=true;
     } else {
       if(current.kind==Kind::Weigh)runWeigh(current);
@@ -642,20 +644,20 @@ void worker(void*) {
 
 // Leerer Rückgabewert = Auftrag angenommen.
 String enqueue(Kind kind,const String &tag,int spool,float gross=0,float used=0) {
-  if(job.kind!=Kind::None)return "Letzter Vorgang laeuft noch";
-  if(!ready && !cached)return "Spoolman noch nicht geladen";
+  if(job.kind!=Kind::None)return tr("Letzter Vorgang laeuft noch","Still busy, please wait");
+  if(!ready && !cached)return tr("Spoolman noch nicht geladen","Spoolman not loaded yet");
   const bool offline=failed || !ready || WiFi.status()!=WL_CONNECTED;
   if(kind==Kind::Weigh && offline) {
     bool replaces=false;
     for(const auto &p:pending)replaces|=p.spool==spool;
-    if(!replaces && pending.size()>=MAX_PENDING)return "Zu viele offene Wiegungen";
+    if(!replaces && pending.size()>=MAX_PENDING)return tr("Zu viele offene Wiegungen","Too many pending weighings");
     resultTag=tag;
     resultOk=true;
     resultText=keepForLater({kind,tag,spool,gross,used,0});
     refreshNow=true;
     return "";
   }
-  if(offline)return "Spoolman nicht erreichbar";
+  if(offline)return tr("Spoolman nicht erreichbar","Spoolman not reachable");
   job.kind=kind;
   job.tag=tag;
   job.spool=spool;
@@ -669,15 +671,15 @@ String enqueue(Kind kind,const String &tag,int spool,float gross=0,float used=0)
 }
 String weigh(const String &tag,float gross) {
   Spool *s=spoolForTag(tag);
-  if(!s)return "Tag ist keiner Spule zugeordnet";
-  if(!scaleCalibrated())return "Waage ist noch nicht kalibriert";
-  if(isPlaceholder(*s))return "Erst Filament in Spoolman waehlen";
+  if(!s)return tr("Tag ist keiner Spule zugeordnet","Tag is not assigned to a spool");
+  if(!scaleCalibrated())return tr("Waage ist noch nicht kalibriert","Scale is not calibrated yet");
+  if(isPlaceholder(*s))return tr("Erst Filament in Spoolman waehlen","Choose the filament in Spoolman first");
   // Nie ohne passenden Messwert buchen: 0 g würde die Spule in Spoolman leeren.
   if(!isfinite(gross)) {
-    if(activeId!=tag || !sampleFor(tag))return sampleFresh()?"Keine aktuelle Messung":"Waegezelle misst nicht";
+    if(activeId!=tag || !sampleFor(tag))return sampleFresh()?tr("Keine aktuelle Messung","No current reading"):tr("Waegezelle misst nicht","Load cell not measuring");
     gross=liveWeight;
   }
-  if(gross<MIN_GROSS_G || gross>=SCALE_MAX_WEIGHT_G)return "Gewicht ausserhalb des Messbereichs";
+  if(gross<MIN_GROSS_G || gross>=SCALE_MAX_WEIGHT_G)return tr("Gewicht ausserhalb des Messbereichs","Weight out of range");
   return enqueue(Kind::Weigh,tag,s->id,gross,s->used);
 }
 
@@ -719,17 +721,26 @@ void answer(AsyncWebServerRequest *q,const String &error) {
 }
 }
 
-void spoolmanLoadConfig() { base=preferences.getString("spoolman",""); }
+void spoolmanLoadConfig() {
+  base=preferences.getString("spoolman","");
+  message=tr("Verbinde ...","Connecting ...");
+}
 bool spoolmanMode() { return base.length()>0; }
+void spoolmanLanguageChanged() {
+  // Meldungen und Platzhalternamen entstehen beim nächsten Abruf neu.
+  resultText="";
+  if(!ready && !failed)message=tr("Verbinde ...","Connecting ...");
+  refreshNow=true;
+}
 bool spoolmanIdle() { return (ready || cached) && job.kind==Kind::None; }
 String spoolmanMessage() { return message; }
 bool spoolmanTakeRepaint() { bool value=repaint;repaint=false;return value; }
 bool spoolmanResultFor(const String &tag,String &text,bool &ok) {
-  if(job.kind!=Kind::None && job.tag==tag) { text="Wird an Spoolman gesendet ...";ok=true;return true; }
+  if(job.kind!=Kind::None && job.tag==tag) { text=tr("Wird an Spoolman gesendet ...","Sending to Spoolman ...");ok=true;return true; }
   if(resultText.length() && resultTag==tag) { text=resultText;ok=resultOk;return true; }
   for(const auto &p:pending)if(p.tag==tag) {
     ok=!p.problem.length();
-    text=ok?String("Letzte Wiegung noch nicht gesendet"):"Neu wiegen: "+p.problem;
+    text=ok?String(tr("Letzte Wiegung noch nicht gesendet","Last weighing not sent yet")):String(tr("Neu wiegen: ","Weigh again: "))+p.problem;
     return true;
   }
   return false;
@@ -765,21 +776,21 @@ size_t spoolmanChoices(std::vector<SpoolChoice> &out,size_t offset,size_t count)
     const Spool &s=*order[i];
     const bool linked=s.tags.size() || s.fieldTags.size();
     out.push_back({s.id,ascii(String(s.id)+" "+s.material+" "+s.maker),
-      ascii(s.name).substring(0,20)+(s.hasRemaining?"  Rest "+String(s.remaining,0)+" g":String())+(linked?"  hat Tag":""),s.color});
+      ascii(s.name).substring(0,20)+(s.hasRemaining?String(tr("  Rest ","  Left "))+String(lroundf(s.remaining))+" g":String())+(linked?tr("  hat Tag","  has tag"):""),s.color});
   }
   return order.size();
 }
 void spoolmanLinkFromTouch(const String &tag,int spool) {
-  String error=spoolForTag(tag)?String("Tag ist schon zugeordnet"):!spoolById(spool)?String("Spule nicht gefunden"):enqueue(Kind::Link,tag,spool);
+  String error=spoolForTag(tag)?String(tr("Tag ist schon zugeordnet","Tag is already assigned")):!spoolById(spool)?String(tr("Spule nicht gefunden","Spool not found")):enqueue(Kind::Link,tag,spool);
   if(!error.length())return;
   resultTag=tag;
   resultOk=false;
-  resultText="Nicht zugeordnet: "+error;
+  resultText=String(tr("Nicht zugeordnet: ","Not assigned: "))+error;
 }
 String createSpool(const String &tag) {
   const size_t length=uidOf(tag).length();
-  if(length<8 || length>20 || length%2)return "Kein gueltiger NFC-Tag";
-  if(spoolForTag(tag))return "Tag ist schon zugeordnet";
+  if(length<8 || length>20 || length%2)return tr("Kein gueltiger NFC-Tag","Not a valid NFC tag");
+  if(spoolForTag(tag))return tr("Tag ist schon zugeordnet","Tag is already assigned");
   return enqueue(Kind::Create,tag,0);
 }
 void spoolmanCreateFromTouch(const String &tag) {
@@ -787,14 +798,14 @@ void spoolmanCreateFromTouch(const String &tag) {
   if(!error.length())return;
   resultTag=tag;
   resultOk=false;
-  resultText="Nicht angelegt: "+error;
+  resultText=String(tr("Nicht angelegt: ","Not created: "))+error;
 }
 void spoolmanWeighFromTouch(const String &tag) {
   String error=weigh(tag,NAN);
   if(!error.length())return;
   resultTag=tag;
   resultOk=false;
-  resultText="Nicht gewogen: "+error;
+  resultText=String(tr("Nicht gewogen: ","Not weighed: "))+error;
 }
 Startup::Link spoolmanLink() {
   InventoryLock guard;
@@ -805,7 +816,7 @@ void beginSpoolman() {
   loadStorage();
   if(xTaskCreatePinnedToCore(worker,"Spoolman",10240,nullptr,1,nullptr,0)!=pdPASS) {
     failed=true;
-    message="Zu wenig Speicher";
+    message=tr("Zu wenig Speicher","Not enough memory");
   }
 }
 
@@ -817,7 +828,7 @@ void spoolmanRoutes() {
     d["url"]=base;
     d["ready"]=ready;
     d["failed"]=failed;
-    d["message"]=spoolmanMode()?message:String("Nicht eingerichtet");
+    d["message"]=spoolmanMode()?message:String(tr("Nicht eingerichtet","Not set up"));
     d["busy"]=job.kind!=Kind::None;
     d["reader"]=nfcReady;
     d["manual"]=isManualTag(activeId);
@@ -853,18 +864,18 @@ void spoolmanRoutes() {
     if(!q->hasHeader("X-Setup")) { q->send(400);return; }
     InventoryLock guard;
     String url;
-    if(serverMode()) { q->send(409,"text/plain; charset=utf-8","Erst von Spulenwerk entkoppeln.");return; }
+    if(serverMode()) { q->send(409,"text/plain; charset=utf-8",tr("Erst von Spulenwerk entkoppeln.","Unpair from Spulenwerk first."));return; }
     if(!normalizeUrl(body["url"]|"",url)) {
-      q->send(400,"text/plain; charset=utf-8","Adresse ungültig. Beispiel: http://192.168.178.5:7912 (https wird nicht unterstützt)");
+      q->send(400,"text/plain; charset=utf-8",tr("Adresse ungültig. Beispiel: http://192.168.178.5:7912 (https wird nicht unterstützt)","Invalid address. Example: http://192.168.178.5:7912 (https is not supported)"));
       return;
     }
     if(url!=base && pending.size()) {
-      q->send(409,"text/plain; charset=utf-8","Es gibt noch offene Wiegungen für diesen Server. Erst senden lassen oder auf der Startseite verwerfen.");
+      q->send(409,"text/plain; charset=utf-8",tr("Es gibt noch offene Wiegungen für diesen Server. Erst senden lassen oder auf der Startseite verwerfen.","There are pending weighings for this server. Let them be sent or discard them on the start page first."));
       return;
     }
     const bool stored=url.length()?preferences.putString("spoolman",url)==url.length():
                       !preferences.isKey("spoolman") || preferences.remove("spoolman");
-    if(!stored) { q->send(500,"text/plain; charset=utf-8","Speichern fehlgeschlagen.");return; }
+    if(!stored) { q->send(500,"text/plain; charset=utf-8",tr("Speichern fehlgeschlagen.","Saving failed."));return; }
     restartAt=millis()+1500;
     q->send(200,"text/plain; charset=utf-8",url);
   });
@@ -886,9 +897,9 @@ void spoolmanRoutes() {
     const String tag=q->arg("tag");
     const int id=q->arg("spool").toInt();
     const size_t length=uidOf(tag).length();
-    if(length<8 || length>20 || length%2) { answer(q,"Kein gueltiger NFC-Tag");return; }
-    if(spoolForTag(tag)) { answer(q,"Tag ist schon zugeordnet. Erst die Zuordnung loesen.");return; }
-    if(!spoolById(id)) { answer(q,"Spule nicht gefunden");return; }
+    if(length<8 || length>20 || length%2) { answer(q,tr("Kein gueltiger NFC-Tag","Not a valid NFC tag"));return; }
+    if(spoolForTag(tag)) { answer(q,tr("Tag ist schon zugeordnet. Erst die Zuordnung loesen.","Tag is already assigned. Remove the assignment first."));return; }
+    if(!spoolById(id)) { answer(q,tr("Spule nicht gefunden","Spool not found"));return; }
     answer(q,enqueue(Kind::Link,tag,id));
   });
   server.on("/api/spoolman/create",HTTP_POST,[](AsyncWebServerRequest *q) {
@@ -900,9 +911,9 @@ void spoolmanRoutes() {
     if(!q->hasHeader("X-Setup")) { q->send(400);return; }
     InventoryLock guard;
     const int id=q->arg("spool").toInt();
-    if(!spoolById(id)) { answer(q,"Spule nicht gefunden");return; }
-    if(autoWeighPhase()==AutoPhase::Empty || !sampleFresh() || menuActive()) { answer(q,"Erst eine Rolle auflegen");return; }
-    if(activeId.length() && !isManualTag(activeId)) { answer(q,"Es liegt schon eine Rolle mit NFC-Tag auf");return; }
+    if(!spoolById(id)) { answer(q,tr("Spule nicht gefunden","Spool not found"));return; }
+    if(autoWeighPhase()==AutoPhase::Empty || !sampleFresh() || menuActive()) { answer(q,tr("Erst eine Rolle auflegen","Place a spool first"));return; }
+    if(activeId.length() && !isManualTag(activeId)) { answer(q,tr("Es liegt schon eine Rolle mit NFC-Tag auf","A spool with an NFC tag is already on the scale"));return; }
     autoWeighChoose(id);
     answer(q,"");
   });
@@ -911,7 +922,7 @@ void spoolmanRoutes() {
     InventoryLock guard;
     const String tag=q->arg("tag");
     const Spool *s=spoolForTag(tag);
-    if(!s || isManualTag(tag)) { answer(q,"Tag ist keiner Spule zugeordnet");return; }
+    if(!s || isManualTag(tag)) { answer(q,tr("Tag ist keiner Spule zugeordnet","Tag is not assigned to a spool"));return; }
     answer(q,enqueue(Kind::Unlink,tag,s->id));
   });
 }
@@ -919,7 +930,7 @@ void spoolmanRoutes() {
 void spoolmanPages() {
   server.on("/",HTTP_GET,[](AsyncWebServerRequest *q) {
     if(wifiSetupMode)q->redirect("/setup");
-    else q->send(200,"text/html; charset=utf-8",SPOOLMAN_DASHBOARD);
+    else sendPage(q,{SPOOLMAN_DASHBOARD});
   });
   server.on("/spools",HTTP_GET,[](AsyncWebServerRequest *q) { q->redirect("/"); });
 }

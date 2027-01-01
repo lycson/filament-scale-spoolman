@@ -6,6 +6,7 @@
 // Direkte Anbindung an Spoolman (REST, HTTP). Alternative zu Spulenwerk.
 // Spoolman ist die einzige Datenquelle; auf SD und Tags wird nichts geschrieben.
 void spoolmanLoadConfig();   // nach preferences.begin(), vor dem Startbild
+void spoolmanLanguageChanged();  // mit gehaltenem InventoryLock
 bool spoolmanMode();         // Adresse hinterlegt?
 void beginSpoolman();        // startet den Netzwerk-Task
 void spoolmanRoutes();

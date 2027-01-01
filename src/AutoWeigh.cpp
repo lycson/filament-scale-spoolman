@@ -46,13 +46,13 @@ void markSaved(float weight) {
 // Ohne Tastendruck nur plausible Werte senden. Leer = in Ordnung.
 String check(float gross) {
   SpoolWeights s;
-  if(!spoolmanWeights(activeId,s))return "Spule nicht gefunden";
-  if(s.placeholder)return "Jetzt in Spoolman das Filament waehlen";
-  if(!s.hasTare)return "Leergewicht fehlt in Spoolman";
+  if(!spoolmanWeights(activeId,s))return tr("Spule nicht gefunden","Spool not found");
+  if(s.placeholder)return tr("Jetzt in Spoolman das Filament waehlen","Now choose the filament in Spoolman");
+  if(!s.hasTare)return tr("Leergewicht fehlt in Spoolman","Empty weight missing in Spoolman");
   // Bei einer Korrektur zählt der Rest vor der ersten Speicherung.
   if(!isfinite(limit) && s.hasRemaining)limit=s.remaining;
-  if(gross<s.tare-LIGHTER_G)return "Leichter als Leerspule? WIEGEN tippen";
-  if(isfinite(limit) && gross-s.tare>limit+MORE_G)return "Mehr als in Spoolman? WIEGEN tippen";
+  if(gross<s.tare-LIGHTER_G)return tr("Leichter als Leerspule? WIEGEN tippen","Lighter than empty spool? Tap WEIGH");
+  if(isfinite(limit) && gross-s.tare>limit+MORE_G)return tr("Mehr als in Spoolman? WIEGEN tippen","More than in Spoolman? Tap WEIGH");
   return "";
 }
 }
@@ -85,10 +85,10 @@ unsigned autoWeighSecondsLeft() {
 String autoWeighLastTag() { return lastTag; }
 bool autoWeighNote(String &text,bool &ok) {
   if(phase!=AutoPhase::Found || saved)return false;
-  if(isManualTag(activeId)) { text="Richtige Spule? Dann SENDEN tippen";ok=true;return true; }
+  if(isManualTag(activeId)) { text=tr("Richtige Spule? Dann SENDEN tippen","Right spool? Then tap SEND");ok=true;return true; }
   if(!enabled || !sampleFresh() || !scaleCalibrated())return false;
   ok=!block.length();
-  text=ok?String("Bitte loslassen, wird gewogen ..."):block;
+  text=ok?String(tr("Bitte loslassen, wird gewogen ...","Please let go, weighing ...")):block;
   return true;
 }
 

@@ -37,3 +37,8 @@ Einmalig im GitHub-Projekt unter **Settings → Pages** als Quelle **GitHub Acti
 - Rollen werden über die Hardware-UID des Tags zugeordnet. Ältere Spoolman-Versionen ohne Tag-Schnittstelle bekommen dafür das Zusatzfeld `nfc_id`. Tags werden nicht beschrieben.
 - Der Zwischenspeicher liegt im Flash und übersteht Stromausfälle. Je Spule zählt die neueste Wiegung, höchstens 100 Spulen.
 - Die Anschlüsse stehen in `boards/E32R35T_E32N35T.h`, alle übrigen Werte in `include/Config.h`.
+
+## Texte und Sprachen
+
+- **Display und Meldungen:** Beide Sprachen stehen direkt im Code, zum Beispiel `tr("Zurueck","Back")`. Die Schrift am Display kennt keine Umlaute.
+- **Weboberfläche:** Die Seiten bleiben deutsch. `src/web/LanguageWeb.h` enthält ein Wörterbuch, das die Texte im Browser austauscht. Wer einen deutschen Text ändert, muss ihn dort mit ändern.

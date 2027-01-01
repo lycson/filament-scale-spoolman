@@ -42,30 +42,31 @@ void line(const String &text,int y,uint16_t color=C_TEXT,int size=2) {
 }
 
 // --- Hauptseite ---
-constexpr int ROWS=10,ROW_TOP=44,ROW_STEP=43,ROW_HEIGHT=38;
+constexpr int ROWS=11,ROW_TOP=42,ROW_STEP=39,ROW_HEIGHT=35;
 void row(int i,const String &name,const String &value="",uint16_t color=C_PANEL) {
   const int y=ROW_TOP+i*ROW_STEP;
   screen.fillRoundRect(8,y,304,ROW_HEIGHT,8,color);
   screen.setTextColor(C_TEXT);
   screen.setTextSize(2);
-  screen.setCursor(18,y+11);
+  screen.setCursor(18,y+10);
   screen.print(name);
-  screen.setCursor(302-int(value.length())*12,y+11);
+  screen.setCursor(302-int(value.length())*12,y+10);
   screen.print(value);
 }
 void drawMain() {
   const unsigned minutes=displayMinutes.load();
-  title("Einstellungen");
-  row(0,"Waage kalibrieren",">");
-  row(1,"Auto-Wiegen",!spoolmanMode()?"-":autoWeighEnabled()?"an":"aus");
-  row(2,"Helligkeit",String(brightness())+" %");
-  row(3,"Display aus",minutes?String(minutes)+" min":String("nie"));
-  row(4,"Status-LED",rgbEnabled.load()?"an":"aus");
-  row(5,"Anzeige",weightDecimals?"0,1 g":"1 g");
-  row(6,"Touch kalibrieren",">");
-  row(7,"Info",">");
-  row(8,restartAsked?"Wirklich neu starten?":"Neustart","",restartAsked?C_RED:C_PANEL);
-  row(9,"Zurueck","",C_BLUE);
+  title(tr("Einstellungen","Settings"));
+  row(0,tr("Waage kalibrieren","Calibrate scale"),">");
+  row(1,tr("Auto-Wiegen","Auto weigh"),!spoolmanMode()?"-":autoWeighEnabled()?tr("an","on"):tr("aus","off"));
+  row(2,tr("Helligkeit","Brightness"),String(brightness())+" %");
+  row(3,tr("Display aus","Display off"),minutes?String(minutes)+" min":String(tr("nie","never")));
+  row(4,"Status-LED",rgbEnabled.load()?tr("an","on"):tr("aus","off"));
+  row(5,tr("Anzeige","Resolution"),weightDecimals?tr("0,1 g","0.1 g"):"1 g");
+  row(6,tr("Touch kalibrieren","Calibrate touch"),">");
+  row(7,"Sprache/Language",tr("Deutsch","English"));
+  row(8,"Info",">");
+  row(9,restartAsked?tr("Wirklich neu starten?","Really restart?"):tr("Neustart","Restart"),"",restartAsked?C_RED:C_PANEL);
+  row(10,tr("Zurueck","Back"),"",C_BLUE);
 }
 void toggleLed() {
   SensorLock lock(pdMS_TO_TICKS(200));
@@ -99,40 +100,40 @@ void drawReference() {
 }
 void drawMeasured() {
   screen.fillRect(14,268,292,46,C_BG);
-  if(!sampleFresh())line("Keine Messwerte",272,C_ORANGE);
-  else if(fabsf(lastRawNet)<MIN_RAW)line("Kein Gewicht erkannt",272,C_MUTED);
-  else line(stable?"Messwert ruhig":"Messwert schwankt ...",272,stable?C_GREEN:C_ORANGE);
+  if(!sampleFresh())line(tr("Keine Messwerte","No readings"),272,C_ORANGE);
+  else if(fabsf(lastRawNet)<MIN_RAW)line(tr("Kein Gewicht erkannt","No weight detected"),272,C_MUTED);
+  else line(stable?tr("Messwert ruhig","Reading is steady"):tr("Messwert schwankt ...","Reading is moving ..."),272,stable?C_GREEN:C_ORANGE);
   if(calMessage.length())line(calMessage,298,C_ORANGE,1);
 }
 void drawCalibrate() {
-  title("Waage kalibrieren");
+  title(tr("Waage kalibrieren","Calibrate scale"));
   if(step==Step::Empty) {
-    line("1. Alles von der",70);line("   Waage nehmen.",94);
-    line("2. Auf Weiter tippen.",130);
+    line(tr("1. Alles von der","1. Take everything"),70);line(tr("   Waage nehmen.","   off the scale."),94);
+    line(tr("2. Auf Weiter tippen.","2. Tap Next."),130);
     if(calMessage.length())line(calMessage,180,C_ORANGE,1);
-    button(20,350,280,54,"Weiter",C_GREEN);
-  } else if(step==Step::Taring)line("Nullpunkt wird gesetzt ...",120,C_TEXT,1);
+    button(20,350,280,54,tr("Weiter","Next"),C_GREEN);
+  } else if(step==Step::Taring)line(tr("Nullpunkt wird gesetzt ...","Setting the zero point ..."),120,C_TEXT,1);
   else if(step==Step::Weight) {
-    line("Bekanntes Gewicht",56);line("auflegen und einstellen:",80);
-    line("Genauer mit schwerem Gewicht, z. B. 1000 g",112,C_MUTED,1);
+    line(tr("Bekanntes Gewicht","Place a known weight"),56);line(tr("auflegen und einstellen:","and enter its value:"),80);
+    line(tr("Genauer mit schwerem Gewicht, z. B. 1000 g","Heavier is more accurate, e.g. 1000 g"),112,C_MUTED,1);
     drawReference();
     for(int i=0;i<6;i++)button(8+i*51,196,48,50,String(DELTAS[i]>0?"+":"")+String(DELTAS[i]),C_BLUE);
     drawMeasured();
-    button(20,350,280,54,"Speichern",C_GREEN);
+    button(20,350,280,54,tr("Speichern","Save"),C_GREEN);
   } else {
-    line("Gespeichert.",80,C_GREEN);
-    line("Anzeige jetzt:",120);
-    line("Faktor: "+String(hxCalibration,2),210,C_MUTED,1);
+    line(tr("Gespeichert.","Saved."),80,C_GREEN);
+    line(tr("Anzeige jetzt:","Reading now:"),120);
+    line(String(tr("Faktor: ","Factor: "))+String(hxCalibration,2),210,C_MUTED,1);
   }
-  button(20,416,280,44,step==Step::Done?"Fertig":"Abbrechen",step==Step::Done?C_GREEN:C_PANEL);
+  button(20,416,280,44,step==Step::Done?tr("Fertig","Done"):tr("Abbrechen","Cancel"),step==Step::Done?C_GREEN:C_PANEL);
 }
 void saveCalibration() {
   calMessage="";
   const float factor=lastRawNet/reference;
-  if(!sampleFresh())calMessage="Keine aktuellen Messwerte. HX711 und NFC pruefen.";
-  else if(fabsf(lastRawNet)<MIN_RAW)calMessage="Kein Gewicht erkannt.";
-  else if(!stable)calMessage="Bitte warten, bis der Messwert ruhig ist.";
-  else if(!isfinite(factor) || fabsf(factor)<1 || fabsf(factor)>1000000)calMessage="Messwert unplausibel. Verkabelung pruefen.";
+  if(!sampleFresh())calMessage=tr("Keine aktuellen Messwerte. HX711 und NFC pruefen.","No current readings. Check HX711 and NFC.");
+  else if(fabsf(lastRawNet)<MIN_RAW)calMessage=tr("Kein Gewicht erkannt.","No weight detected.");
+  else if(!stable)calMessage=tr("Bitte warten, bis der Messwert ruhig ist.","Please wait until the reading is steady.");
+  else if(!isfinite(factor) || fabsf(factor)<1 || fabsf(factor)>1000000)calMessage=tr("Messwert unplausibel. Verkabelung pruefen.","Reading not plausible. Check the wiring.");
   else if(!preferences.putFloat("hxcal",factor))calMessage="Speichern fehlgeschlagen.";
   if(calMessage.length()) { drawMeasured();return; }
   preferences.putInt("calWeight",reference);
@@ -148,9 +149,9 @@ size_t spoolOffset=0,spoolTotal=0;
 constexpr size_t SPOOLS_PER_PAGE=6;
 std::vector<SpoolChoice> choices;
 void drawSpools() {
-  title("Welche Spule?");
+  title(tr("Welche Spule?","Which spool?"));
   spoolTotal=spoolmanChoices(choices,spoolOffset,SPOOLS_PER_PAGE);
-  if(!spoolTotal)line("Keine Spulen in Spoolman",80);
+  if(!spoolTotal)line(tr("Keine Spulen in Spoolman","No spools in Spoolman"),80);
   for(size_t i=0;i<choices.size();i++) {
     const int y=44+int(i)*52;
     screen.fillRoundRect(8,y,304,46,8,C_PANEL);
@@ -172,9 +173,9 @@ void drawSpools() {
     screen.printf("%u / %u",unsigned(spoolOffset/SPOOLS_PER_PAGE+1),unsigned((spoolTotal+SPOOLS_PER_PAGE-1)/SPOOLS_PER_PAGE));
   }
   if(spoolTag.length()) {
-    button(8,416,186,44,"NEUE SPULE",C_GREEN);
-    button(200,416,112,44,"Zurueck",C_PANEL);
-  } else button(8,416,304,44,"Abbrechen",C_PANEL);
+    button(8,416,186,44,tr("NEUE SPULE","NEW SPOOL"),C_GREEN);
+    button(200,416,112,44,tr("Zurueck","Back"),C_PANEL);
+  } else button(8,416,304,44,tr("Abbrechen","Cancel"),C_PANEL);
 }
 
 // --- Info ---
@@ -188,17 +189,17 @@ void drawInfo() {
     line(value,y+12,color,value.length()>24?1:2);
     y+=42;
   };
-  entry("WLAN",online?WiFi.localIP().toString()+"  "+String(WiFi.RSSI())+" dBm":String("nicht verbunden"),online?C_GREEN:C_ORANGE);
+  entry(tr("WLAN","WI-FI"),online?WiFi.localIP().toString()+"  "+String(WiFi.RSSI())+" dBm":String(tr("nicht verbunden","not connected")),online?C_GREEN:C_ORANGE);
   if(spoolmanMode())entry("SPOOLMAN",spoolmanMessage(),spoolmanOnline()?C_GREEN:C_ORANGE);
-  if(spoolmanMode())entry("OFFENE WIEGUNGEN",String(spoolmanPending()),spoolmanPending()?C_ORANGE:C_TEXT);
-  entry("NFC-LESER",nfcReady?"bereit":nfcGivenUp()?"nicht gefunden":"wird gesucht ...",nfcReady?C_GREEN:C_ORANGE);
-  entry("WAEGEZELLE",sampleFresh()?"misst":"keine Messwerte",sampleFresh()?C_GREEN:C_ORANGE);
-  entry("FREIER SPEICHER",String(ESP.getFreeHeap()/1024)+" KB",C_TEXT);
-  entry("LAUFZEIT",String(millis()/3600000)+" h "+String(millis()/60000%60)+" min",C_TEXT);
+  if(spoolmanMode())entry(tr("OFFENE WIEGUNGEN","PENDING WEIGHINGS"),String(spoolmanPending()),spoolmanPending()?C_ORANGE:C_TEXT);
+  entry(tr("NFC-LESER","NFC READER"),nfcReady?tr("bereit","ready"):nfcGivenUp()?tr("nicht gefunden","not found"):tr("wird gesucht ...","searching ..."),nfcReady?C_GREEN:C_ORANGE);
+  entry(tr("WAEGEZELLE","LOAD CELL"),sampleFresh()?tr("misst","measuring"):tr("keine Messwerte","no readings"),sampleFresh()?C_GREEN:C_ORANGE);
+  entry(tr("FREIER SPEICHER","FREE MEMORY"),String(ESP.getFreeHeap()/1024)+" KB",C_TEXT);
+  entry(tr("LAUFZEIT","UPTIME"),String(millis()/3600000)+" h "+String(millis()/60000%60)+" min",C_TEXT);
   entry("FIRMWARE",FIRMWARE_VERSION,C_TEXT);
-  if(nfcGivenUp())button(8,416,148,44,"NFC SUCHEN",C_PANEL);
-  if(nfcGivenUp())button(164,416,148,44,"Zurueck",C_BLUE);
-  else button(8,416,304,44,"Zurueck",C_BLUE);
+  if(nfcGivenUp())button(8,416,148,44,tr("NFC SUCHEN","FIND NFC"),C_PANEL);
+  if(nfcGivenUp())button(164,416,148,44,tr("Zurueck","Back"),C_BLUE);
+  else button(8,416,304,44,tr("Zurueck","Back"),C_BLUE);
 }
 bool inside(int x,int y,int left,int top,int width,int height) {
   return x>=left && x<left+width && y>=top && y<top+height;
@@ -239,7 +240,7 @@ void menuLive() {
     else if(sampleCount()!=sampleSeen && sampleFresh()) { go(Step::Weight);return; }
     if(millis()-stepAt>15000) {
       tareRequested.store(false);
-      calMessage="Keine Messwerte. HX711 und NFC pruefen.";
+      calMessage=tr("Keine Messwerte. HX711 und NFC pruefen.","No readings. Check HX711 and NFC.");
       go(Step::Empty);
     }
   } else if(sampleCount()!=sampleSeen || (step==Step::Weight && !sampleFresh())) {
@@ -303,7 +304,7 @@ void menuTouch(int x,int y) {
   }
   const int index=(y-ROW_TOP)/ROW_STEP;
   if(y<ROW_TOP || index>=ROWS || (y-ROW_TOP)%ROW_STEP>=ROW_HEIGHT)return;
-  if(index!=8)restartAsked=0;
+  if(index!=9)restartAsked=0;
   switch(index) {
     case 0:
       menuOpenCalibrate();
@@ -334,12 +335,13 @@ void menuTouch(int x,int y) {
       touchCalStep=0;
       draw();
       return;
-    case 7: page=Page::Info;break;
-    case 8:
+    case 7: languageSet(!english.load());break;
+    case 8: page=Page::Info;break;
+    case 9:
       if(restartAsked)restartAt=millis()+300;
       restartAsked=millis();
       break;
-    case 9: close();return;
+    case 10: close();return;
   }
   menuDraw();
 }
@@ -398,6 +400,7 @@ void testRoutes() {
   server.on("/api/test/wifi",HTTP_POST,[](AsyncWebServerRequest *q) { q->send(200);InventoryLock guard;wifiOff=millis();WiFi.disconnect(); });
   server.on("/api/test/nowifi",HTTP_POST,[](AsyncWebServerRequest *q) { preferences.putBool("tnw",true);restartAt=millis()+500;q->send(200); });
   server.on("/api/test/startup",HTTP_POST,[](AsyncWebServerRequest *q) { InventoryLock guard;testStart=true;q->send(200); });
+  server.on("/api/test/lang",HTTP_GET,[](AsyncWebServerRequest *q) { preferences.remove("lang");languageFromBrowser(q);q->send(200,"text/plain",english.load()?"en":"de"); });
   server.on("/api/test/heap",HTTP_GET,[](AsyncWebServerRequest *q) {
     q->send(200,"text/plain",String(ESP.getFreeHeap())+" min "+String(ESP.getMinFreeHeap())+" block "+String(ESP.getMaxAllocHeap()));
   });

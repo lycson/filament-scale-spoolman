@@ -6,7 +6,7 @@ String clockText()  {
   tm info;
   localtime_r(&now,&info);
   char out[18];
-  strftime(out,sizeof(out),"%d.%m. %H:%M",&info);
+  strftime(out,sizeof(out),tr("%d.%m. %H:%M","%d %b %H:%M"),&info);
   return String(out);
 }
 void startWifiSetup()  {

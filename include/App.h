@@ -24,6 +24,7 @@
 #include "SensorTiming.h"
 #include "lang/lang_de.h"
 #include "lang/lang_en.h"
+#include "Language.h"
 #include <stdarg.h>
 #include <atomic>
 #include <freertos/semphr.h>
@@ -159,6 +160,7 @@ void startWeightMeasurements(uint32_t now);
 void serviceSensors();
 bool writeTag(const Roll &roll,const String &link="");
 String readTagHardware();
+void sendPage(AsyncWebServerRequest *q,std::vector<const char*> parts);  // Seite aus dem Flash
 String clockText();
 void startWifiSetup();
 void serviceWifiSetup();
