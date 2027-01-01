@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Filamentwaage installieren</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+body{margin:0;background:#f4f7fb;color:#102a56;font:17px/1.5 system-ui,sans-serif}
+header{background:#183b7a;color:#fff;padding:16px 20px;font-weight:700}
+main{max-width:680px;margin:0 auto;padding:28px 20px 48px}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px}
+h2{font-size:20px;margin:32px 0 8px}
+ol{padding-left:22px}li{margin:6px 0}
+.install{margin:24px 0;padding:22px;background:#fff;border:1px solid #d5deea;border-radius:12px}
+button{min-height:48px;padding:0 24px;border:0;border-radius:8px;background:#2563eb;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+.warn{color:#9a3412;font-weight:600}
+a{color:#1d4ed8}footer{margin-top:36px;font-size:15px;color:#475569}
+</style>
+</head>
+<body>
+<header>Filamentwaage</header>
+<main>
+<h1>Firmware installieren</h1>
+<p>Für das 3,5-Zoll-ESP32-Display E32R35T mit HX711 und PN532. Die Waage speichert den Rest jeder Rolle direkt in Spoolman.</p>
+
+<section class="install">
+<p>Display mit einem USB-Datenkabel an den PC anschließen, dann installieren. <span id="version"></span></p>
+<esp-web-install-button manifest="manifest.json">
+<button slot="activate">Installieren</button>
+<span slot="unsupported" class="warn">Dieser Browser kann nicht auf USB zugreifen. Bitte Chrome oder Edge am PC verwenden.</span>
+<span slot="not-allowed" class="warn">Die Installation geht nur über eine https-Adresse.</span>
+</esp-web-install-button>
+</section>
+
+<h2>So geht es</h2>
+<ol>
+<li>Auf „Installieren“ klicken und den Anschluss wählen, meist „USB-SERIAL CH340“.</li>
+<li>Bei der Frage „Erase device“: Beim ersten Mal den Haken setzen. Läuft die Waage schon, den Haken weglassen, sonst sind WLAN und Kalibrierung weg.</li>
+<li>Nach der Installation mit dem Handy das WLAN <b>FilamentScale-…</b> öffnen, Passwort <b>filament123</b>, und dort dein WLAN eintragen.</li>
+<li>Die Adresse vom Display im Browser öffnen und unter „Einstellungen“ Spoolman eintragen.</li>
+<li>Am Display auf „KALIBRIEREN“ tippen. Dafür brauchst du etwas mit genau bekanntem Gewicht, am besten 500 g bis 1 kg.</li>
+</ol>
+
+<h2>Kein Anschluss zu sehen?</h2>
+<p>Oft ist es ein reines Ladekabel ohne Datenleitungen. Hilft ein anderes Kabel nicht, fehlt der Treiber für den USB-Chip CH340.</p>
+
+<h2>NFC-Leser wird nicht gefunden?</h2>
+<p>Die beiden kleinen Schalter auf dem PN532 müssen auf I²C stehen: Schalter 1 auf ON, Schalter 2 auf OFF.</p>
+
+<h2>Spätere Updates</h2>
+<p>Dafür brauchst du kein Kabel mehr: In der Weboberfläche der Waage unter „Einstellungen“ auf „Nach Update suchen“ klicken.</p>
+
+<footer>Aufbauend auf der Filament-Rollenwaage 6.7 von e2mars82, MIT-Lizenz.</footer>
+</main>
+<script>
+fetch('manifest.json').then(r=>r.json()).then(m=>{document.querySelector('#version').textContent='Version: '+m.version}).catch(()=>{});
+</script>
+</body>
+</html>

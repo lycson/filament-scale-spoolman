@@ -1,0 +1,925 @@
+#include "App.h"
+#include "Spoolman.h"
+#include "AutoWeigh.h"
+#include "DisplayMenu.h"
+#include "web/SpoolmanPages.h"
+#include <LittleFS.h>
+
+namespace {
+constexpr size_t PAGE_SIZE=20;     // klein halten: jede Seite liegt kurz komplett im RAM
+constexpr size_t MAX_SPOOLS=300;
+constexpr uint8_t MAX_TRIES=3;
+constexpr uint32_t REFRESH_MS=30000, RETRY_MS=10000;
+constexpr float MIN_GROSS_G=5.0F;
+// Zusatzfeld für Spoolman-Versionen ohne eigene Tag-Schnittstelle.
+constexpr char FIELD[]="nfc_id";
+// Platzhalter für neue Rollen. Das richtige Filament wählt man danach in Spoolman.
+constexpr char NEW_NAME[]="Neue Rolle";
+
+struct Spool {
+  int id=0;
+  String maker,material,name,color="#64748b";
+  float remaining=0,tare=0,used=0;
+  bool hasRemaining=false,hasTare=false;
+  std::vector<String> tags,fieldTags;  // UIDs: Großbuchstaben, ohne Trennzeichen
+};
+enum class Kind : uint8_t { None, Weigh, Link, Unlink, Create };
+struct Job {
+  Kind kind=Kind::None;
+  String tag;
+  int spool=0;
+  float gross=0,used=0;
+  uint8_t tries=0;
+  bool created=false;        // Spule wurde eben erst für diesen Tag angelegt
+};
+// Wiegung, die Spoolman noch nicht bestätigt hat. "used" ist der Verbrauch in
+// Spoolman zum Zeitpunkt der Wiegung und erkennt spätere Änderungen.
+struct Pending {
+  int spool;
+  String tag;
+  float gross,used;
+  String problem;            // nicht leer: nicht mehr senden, neu wiegen
+};
+constexpr size_t MAX_PENDING=100;
+constexpr uint32_t CACHE_MS=300000;
+constexpr size_t CACHE_UNTAGGED=50;
+constexpr char PENDING_FILE[]="/pending.json",CACHE_FILE[]="/spools.json";
+
+String base;                 // nach dem Start unverändert, daher ohne Sperre lesbar
+std::vector<Spool> spools;
+std::vector<Pending> pending;
+bool storage=false,cached=false;
+String cacheText,cacheTags;
+uint32_t cacheAt=0;
+Job job;
+bool ready=false,failed=false,truncated=false,refreshNow=false,repaint=false;
+String message="Verbinde ...";
+String resultTag,resultText;
+String reportedTag;          // zuletzt an Spoolman gemeldeter Tag
+bool scanSupported=true;     // erst ab Spoolman-Versionen mit Tag-Schnittstelle
+bool resultOk=false;
+
+String normalizeUid(const String &text) {
+  String uid;
+  for(char c:text)if(isxdigit((unsigned char)c))uid+=char(toupper((unsigned char)c));
+  return uid;
+}
+// Interne ID der Waage "UID-04a2b3" <-> UID in Spoolman "04A2B3".
+String uidOf(const String &tag) { return tag.startsWith("UID-")?normalizeUid(tag.substring(4)):String(); }
+String tagOf(String uid) { uid.toLowerCase();return "UID-"+uid; }
+
+bool contains(const std::vector<String> &list,const String &uid) {
+  for(const auto &item:list)if(item==uid)return true;
+  return false;
+}
+int manualSpool=0;           // ohne NFC gewählt, Kennung "NR-<id>"
+Spool *spoolById(int id);
+Spool *spoolForTag(const String &tag) {
+  if(isManualTag(tag))return spoolById(tag.substring(3).toInt());
+  const String uid=uidOf(tag);
+  if(uid.length())for(auto &s:spools)if(contains(s.tags,uid) || contains(s.fieldTags,uid))return &s;
+  return nullptr;
+}
+Spool *spoolById(int id) {
+  for(auto &s:spools)if(s.id==id)return &s;
+  return nullptr;
+}
+
+// Die LCD-Schrift kennt nur ASCII.
+String ascii(String s) {
+  const char *map[][2]={{"ä","ae"},{"ö","oe"},{"ü","ue"},{"Ä","Ae"},{"Ö","Oe"},{"Ü","Ue"},{"ß","ss"}};
+  for(auto &m:map)s.replace(m[0],m[1]);
+  String out;
+  for(char c:s)if((unsigned char)c>=32 && (unsigned char)c<127)out+=c;
+  return out;
+}
+
+std::vector<String> parseField(const char *encoded) {
+  // Zusatzfelder enthalten JSON-codierten Text, z. B. "\"04A2,04B7\"".
+  std::vector<String> list;
+  JsonDocument d;
+  if(!encoded || deserializeJson(d,encoded) || !d.is<const char*>())return list;
+  String text=d.as<String>();
+  int start=0;
+  while(start<int(text.length())) {
+    int end=text.indexOf(',',start);
+    if(end<0)end=text.length();
+    String uid=normalizeUid(text.substring(start,end));
+    if(uid.length())list.push_back(uid);
+    start=end+1;
+  }
+  return list;
+}
+
+void addSpoolFilter(JsonObject f) {
+  for(auto k:{"id","remaining_weight","spool_weight","used_weight"})f[k]=true;
+  f["extra"][FIELD]=true;
+  f["tags"][0]["uid"]=true;
+  JsonObject filament=f["filament"].to<JsonObject>();
+  for(auto k:{"name","material","color_hex","multi_color_hexes","spool_weight"})filament[k]=true;
+  filament["vendor"]["name"]=true;
+  filament["vendor"]["empty_spool_weight"]=true;
+}
+
+Spool parseSpool(JsonObject o) {
+  Spool s;
+  JsonObject f=o["filament"];
+  s.id=o["id"]|0;
+  s.name=f["name"]|"";
+  s.material=f["material"]|"";
+  s.maker=f["vendor"]["name"]|"";
+  String color=f["color_hex"]|"";
+  if(!color.length())color=f["multi_color_hexes"]|"";
+  color.replace("#","");
+  color=color.substring(0,6);
+  if(color.length()==6 && normalizeUid(color).length()==6)s.color="#"+color;
+  s.hasRemaining=o["remaining_weight"].is<float>();
+  s.remaining=o["remaining_weight"]|0.0F;
+  s.used=o["used_weight"]|0.0F;
+  // Gleiche Reihenfolge wie Spoolman: Spule, Filament, Hersteller. 0 ist gültig.
+  for(JsonVariant v:{JsonVariant(o["spool_weight"]),JsonVariant(f["spool_weight"]),
+                     JsonVariant(f["vendor"]["empty_spool_weight"])})
+    if(v.is<float>()) { s.tare=v.as<float>();s.hasTare=true;break; }
+  for(JsonObject t:o["tags"].as<JsonArray>()) {
+    String uid=normalizeUid(t["uid"]|"");
+    if(uid.length())s.tags.push_back(uid);
+  }
+  s.fieldTags=parseField(o["extra"][FIELD]|(const char*)nullptr);
+  return s;
+}
+
+struct Reply {
+  int status=0;
+  bool parsed=false;
+  bool missingRoute=false;  // Endpunkt gibt es in dieser Spoolman-Version nicht
+  String error;
+};
+// Nur im Netzwerk-Task und ohne InventoryLock aufrufen.
+Reply request(const char *method,const String &path,const String &body,JsonDocument &out,const JsonDocument *filter=nullptr) {
+  Reply r;
+  WiFiClient client;
+  HTTPClient http;
+  http.setConnectTimeout(3000);
+  http.setTimeout(8000);
+  http.setReuse(false);
+  http.useHTTP10(true);  // kein Chunking, damit direkt aus dem Stream gelesen werden kann
+  http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+  if(!http.begin(client,base+path)) { r.status=-1;return r; }
+  if(body.length())http.addHeader("Content-Type","application/json");
+  r.status=http.sendRequest(method,body);
+  if(r.status>=200 && r.status<300) {
+    if(r.status!=204)r.parsed=!(filter?deserializeJson(out,http.getStream(),DeserializationOption::Filter(*filter)):
+                                       deserializeJson(out,http.getStream()));
+  } else if(r.status>=400) {
+    JsonDocument e;
+    if(!deserializeJson(e,http.getStream()))r.error=e["message"]|"";
+    r.missingRoute=r.status==405 || (r.status==404 && !r.error.length());
+  }
+  http.end();
+  return r;
+}
+bool transient(const Reply &r) { return r.status<=0 || r.status>=500; }
+
+String describe(const Reply &r) {
+  if(r.status<=0)return "Spoolman antwortet nicht";
+  if(r.error=="Initial weight is not set.")return "Anfangsgewicht fehlt in Spoolman";
+  if(r.error.length())return ascii(r.error).substring(0,90);
+  if(r.status>=200 && r.status<300)return "Antwort nicht lesbar";
+  return "HTTP "+String(r.status);
+}
+
+bool isPlaceholder(const Spool &s) { return s.name==NEW_NAME && !s.material.length() && !s.maker.length(); }
+
+// Mit InventoryLock: Bestand für LCD und Tag-Erkennung bereitstellen.
+void publish() {
+  std::vector<Roll> next;
+  const auto add=[&](const Spool &s,const String &id) {
+    Roll r;
+    r.id=id;
+    r.material=s.material.length()?ascii(s.material).substring(0,20):isPlaceholder(s)?String(NEW_NAME):String("Unbekannt");
+    r.maker=s.maker.length()?ascii(s.maker).substring(0,13):String("Unbekannt");
+    r.color=s.color;
+    r.weight=r.previous=s.remaining;
+    r.spoolWeight=s.tare;
+    r.spoolType="Nr. "+String(s.id);
+    r.name=ascii(s.name);
+    if(isPlaceholder(s)) { r.maker="";r.name="Noch kein Filament"; }
+    next.push_back(r);
+  };
+  for(const auto &s:spools) {
+    for(const auto &uid:s.tags)add(s,tagOf(uid));
+    for(const auto &uid:s.fieldTags)if(!contains(s.tags,uid))add(s,tagOf(uid));
+    if(s.id==manualSpool)add(s,"NR-"+String(s.id));
+  }
+  bool same=next.size()==rolls.size();
+  for(size_t i=0;same && i<next.size();i++) {
+    const Roll &a=next[i],&b=rolls[i];
+    same=a.id==b.id && a.material==b.material && a.maker==b.maker && a.color==b.color &&
+         a.weight==b.weight && a.spoolWeight==b.spoolWeight && a.spoolType==b.spoolType && a.name==b.name;
+  }
+  if(same)return;
+  rolls.swap(next);
+  repaint=true;
+}
+
+// --- Flash des ESP32 (128-KB-Partition, unabhängig von der SD-Karte) ---
+bool writeFile(const char *path,const JsonDocument &d) {
+  if(!storage)return false;
+  const String temp=String(path)+".new";
+  File f=LittleFS.open(temp,"w");
+  const bool ok=f && serializeJson(d,f)==measureJson(d);
+  f.close();
+  return ok && LittleFS.rename(temp,path);
+}
+bool readFile(const char *path,JsonDocument &d) {
+  if(!storage || !LittleFS.exists(path))return false;
+  File f=LittleFS.open(path,"r");
+  const bool ok=f && !deserializeJson(d,f);
+  f.close();
+  return ok && d["url"]==base;  // Daten eines anderen Servers nie verwenden
+}
+bool savePending() {
+  JsonDocument d;
+  d["url"]=base;
+  JsonArray list=d["items"].to<JsonArray>();
+  for(const auto &p:pending) {
+    JsonObject o=list.add<JsonObject>();
+    o["spool"]=p.spool;o["tag"]=p.tag;o["gross"]=p.gross;o["used"]=p.used;o["problem"]=p.problem;
+  }
+  const bool ok=writeFile(PENDING_FILE,d);
+  if(!ok)debugPrintln("[SPOOLMAN] Zwischenspeicher nicht beschreibbar");
+  return ok;
+}
+void dropPending(int spool) {
+  for(auto it=pending.begin();it!=pending.end();++it)if(it->spool==spool) {
+    pending.erase(it);
+    savePending();
+    repaint=true;
+    return;
+  }
+}
+// Liefert den Text für die Anzeige. Je Spule zählt nur die neueste Wiegung.
+String keepForLater(const Job &j) {
+  for(auto it=pending.begin();it!=pending.end();++it)if(it->spool==j.spool) { pending.erase(it);break; }
+  pending.push_back({j.spool,j.tag,j.gross,j.used,""});
+  repaint=true;
+  return savePending()?"Gemerkt, wird spaeter gesendet":"Gemerkt, aber nur bis zum Ausschalten!";
+}
+// Zugeordnete Spulen merken, damit Wiegen auch nach einem Neustart ohne
+// Spoolman geht. Gewichtsänderungen höchstens alle fünf Minuten schreiben.
+void saveCache(bool force) {
+  JsonDocument d;
+  d["url"]=base;
+  JsonArray list=d["spools"].to<JsonArray>();
+  String tags;
+  // Alle mit Tag und die neuesten ohne Tag, damit auch ohne NFC-Leser nach
+  // einem Neustart offline gewogen werden kann.
+  size_t skip=0;
+  for(const auto &s:spools)if(!s.tags.size() && !s.fieldTags.size())++skip;
+  skip-=min(skip,CACHE_UNTAGGED);
+  for(const auto &s:spools) {
+    if(!s.tags.size() && !s.fieldTags.size() && skip) { --skip;continue; }
+    JsonObject o=list.add<JsonObject>();
+    o["id"]=s.id;o["maker"]=s.maker;o["material"]=s.material;o["name"]=s.name;o["color"]=s.color;
+    o["remaining"]=s.remaining;o["used"]=s.used;o["tare"]=s.tare;o["r"]=s.hasRemaining;o["t"]=s.hasTare;
+    for(const auto &uid:s.tags) { o["tags"].add(uid);tags+=uid+String(s.id)+","; }
+    for(const auto &uid:s.fieldTags) { o["fieldTags"].add(uid);tags+=uid+String(s.id)+","; }
+  }
+  String text;
+  serializeJson(d,text);
+  if(text==cacheText)return;
+  if(!force && tags==cacheTags && cacheAt && millis()-cacheAt<CACHE_MS)return;
+  if(!writeFile(CACHE_FILE,d))return;
+  cacheText=text;
+  cacheTags=tags;
+  cacheAt=millis();
+}
+void loadStorage() {
+  storage=LittleFS.begin(true,"/littlefs",5,"spiffs");
+  if(!storage) { debugPrintln("[SPOOLMAN] Flash-Speicher nicht verfügbar");return; }
+  JsonDocument p,c;
+  if(readFile(PENDING_FILE,p))for(JsonObject o:p["items"].as<JsonArray>())
+    pending.push_back({o["spool"]|0,o["tag"]|"",o["gross"]|0.0F,o["used"]|0.0F,o["problem"]|""});
+  if(readFile(CACHE_FILE,c))for(JsonObject o:c["spools"].as<JsonArray>()) {
+    Spool s;
+    s.id=o["id"]|0;s.maker=o["maker"]|"";s.material=o["material"]|"";s.name=o["name"]|"";s.color=o["color"]|"#64748b";
+    s.remaining=o["remaining"]|0.0F;s.used=o["used"]|0.0F;s.tare=o["tare"]|0.0F;
+    s.hasRemaining=o["r"]|false;s.hasTare=o["t"]|false;
+    for(JsonVariant t:o["tags"].as<JsonArray>())s.tags.push_back(t.as<String>());
+    for(JsonVariant t:o["fieldTags"].as<JsonArray>())s.fieldTags.push_back(t.as<String>());
+    spools.push_back(s);
+  }
+  cached=!spools.empty();
+  publish();
+  debugPrintf("[SPOOLMAN] Aus dem Flash: %u Spulen, %u offene Wiegungen\n",unsigned(spools.size()),unsigned(pending.size()));
+}
+
+void refresh() {
+  JsonDocument filter;
+  addSpoolFilter(filter[0].to<JsonObject>());
+  std::vector<Spool> next;
+  bool more=true;
+  String problem;
+  while(more && next.size()<MAX_SPOOLS) {
+    JsonDocument d;
+    Reply r=request("GET","/api/v1/spool?sort=id:asc&limit="+String(PAGE_SIZE)+"&offset="+String(next.size()),"",d,&filter);
+    if(r.status!=200 || !r.parsed || !d.is<JsonArray>()) { problem=describe(r);break; }
+    JsonArray page=d.as<JsonArray>();
+    for(JsonObject o:page)next.push_back(parseSpool(o));
+    more=page.size()==PAGE_SIZE;
+  }
+  InventoryLock guard;
+  const bool wasReady=ready,wasFailed=failed;
+  failed=problem.length()>0;
+  if(failed) {
+    message=problem;               // letzter bekannter Bestand bleibt sichtbar
+    if(ready && !wasFailed)saveCache(true);
+  }
+  else {
+    spools.swap(next);
+    truncated=more;
+    ready=true;
+    message=truncated?"Verbunden, nur die ersten "+String(MAX_SPOOLS)+" Spulen geladen":
+                      "Verbunden, "+String(spools.size())+" Spulen";
+    publish();
+    saveCache(false);
+  }
+  if(ready!=wasReady || failed!=wasFailed) {
+    repaint=true;
+    debugPrintf("[SPOOLMAN] %s\n",message.c_str());
+  }
+}
+
+void finishJob(const Job &done,bool ok,const String &text) {
+  InventoryLock guard;
+  job=Job();
+  resultTag=done.tag;
+  resultOk=ok;
+  resultText=text;
+  repaint=true;
+  debugPrintf("[SPOOLMAN] %s: %s\n",done.tag.c_str(),text.c_str());
+}
+bool retryLater(const Job &current) {
+  if(current.tries+1>=MAX_TRIES)return false;
+  InventoryLock guard;
+  job.tries++;
+  return true;
+}
+
+Reply putMeasure(int spool,float gross,JsonDocument &d) {
+  JsonDocument body,filter;
+  body["weight"]=roundf(gross*10)/10;
+  String text;
+  serializeJson(body,text);
+  addSpoolFilter(filter.to<JsonObject>());
+  // Spoolman erwartet das Bruttogewicht und zieht die Leerspule selbst ab.
+  // Ein absoluter Messwert darf nach einem Verbindungsfehler wiederholt werden.
+  return request("PUT","/api/v1/spool/"+String(spool)+"/measure",text,d,&filter);
+}
+// Antwort übernehmen und als Anzeigetext zurückgeben.
+String applyMeasure(const Reply &r,JsonDocument &d,const char *prefix,int spool) {
+    String info=prefix;
+    if(r.parsed) {
+      InventoryLock guard;
+      Spool updated=parseSpool(d.as<JsonObject>());
+      if(Spool *s=spoolById(updated.id)) {
+        // Tags nicht aus der Messantwort übernehmen, falls sie dort fehlen.
+        s->remaining=updated.remaining;
+        s->hasRemaining=updated.hasRemaining;
+        s->tare=updated.tare;
+        s->hasTare=updated.hasTare;
+        s->used=updated.used;
+        publish();
+      }
+      info+=": "+String(updated.remaining,0)+" g Rest"+(updated.hasTare?"":" (Leergewicht fehlt!)");
+    } else {
+      InventoryLock guard;
+      refreshNow=true;
+    }
+    InventoryLock guard;
+    dropPending(spool);
+    saveCache(true);
+    return info;
+}
+void runWeigh(const Job &j) {
+  JsonDocument d;
+  const Reply r=putMeasure(j.spool,j.gross,d);
+  if(r.status==200)finishJob(j,true,applyMeasure(r,d,"Gespeichert",j.spool));
+  else if(!transient(r))finishJob(j,false,"Nicht gespeichert: "+describe(r));
+  else if(!retryLater(j)) {
+    String text;
+    { InventoryLock guard; text=keepForLater(j);failed=true;message=describe(r); }
+    finishJob(j,true,text);
+  }
+}
+
+// Ergebnis eines nachgesendeten Eintrags; nicht über neuere Meldungen anderer Rollen schreiben.
+void reportPending(const Pending &p,bool ok,const String &text) {
+  InventoryLock guard;
+  if(!ok) {
+    for(auto &item:pending)if(item.spool==p.spool && item.gross==p.gross)item.problem=text;
+    savePending();
+  }
+  if(resultTag==p.tag || !resultText.length()) { resultTag=p.tag;resultOk=ok;resultText=(ok?"":"Neu wiegen: ")+text; }
+  repaint=true;
+  debugPrintf("[SPOOLMAN] Offene Wiegung Nr. %d: %s\n",p.spool,text.c_str());
+}
+void sendPending() {
+  std::vector<Pending> list;
+  { InventoryLock guard; list=pending; }
+  for(const auto &p:list) {
+    if(p.problem.length())continue;
+    JsonDocument filter,current,d;
+    addSpoolFilter(filter.to<JsonObject>());
+    Reply r=request("GET","/api/v1/spool/"+String(p.spool),"",current,&filter);
+    if(r.status==404) { reportPending(p,false,"Spule in Spoolman geloescht");continue; }
+    if(r.status!=200 || !r.parsed)return;   // beim nächsten Abruf erneut
+    const Spool now=parseSpool(current.as<JsonObject>());
+    if(fabsf(now.used-p.used)>0.06F) {
+      // Entweder kam nur die Antwort auf die erste Übertragung nicht an, oder
+      // die Spule wurde inzwischen benutzt. Dann wäre der alte Wert falsch.
+      if(now.hasRemaining && fabsf(now.remaining-max(0.0F,p.gross-now.tare))<=0.11F)
+        reportPending(p,true,applyMeasure(r,current,"Gespeichert",p.spool));
+      else reportPending(p,false,"in Spoolman inzwischen geaendert");
+      continue;
+    }
+    r=putMeasure(p.spool,p.gross,d);
+    if(r.status==200)reportPending(p,true,applyMeasure(r,d,"Nachgesendet",p.spool));
+    else if(transient(r))return;
+    else reportPending(p,false,describe(r));
+  }
+}
+
+// Ältere Versionen: UID-Liste im Zusatzfeld ergänzen oder entfernen.
+Reply changeField(int spool,const String &uid,bool add) {
+  if(add) {
+    JsonDocument fields;
+    Reply r=request("GET","/api/v1/field/spool","",fields);
+    if(r.status!=200 || !r.parsed)return r;
+    bool exists=false;
+    for(JsonObject f:fields.as<JsonArray>())exists|=f["key"]==FIELD;
+    if(!exists) {
+      JsonDocument ignored;
+      r=request("POST","/api/v1/field/spool/"+String(FIELD),"{\"name\":\"NFC-ID\",\"field_type\":\"text\"}",ignored);
+      if(r.status!=200)return r;
+    }
+  }
+  JsonDocument filter,current;
+  filter["extra"]=true;
+  Reply r=request("GET","/api/v1/spool/"+String(spool),"",current,&filter);
+  if(r.status!=200 || !r.parsed)return r;
+  String list;
+  for(const auto &item:parseField(current["extra"][FIELD]|(const char*)nullptr))
+    if(item!=uid)list+=(list.length()?",":"")+item;
+  if(add)list+=(list.length()?",":"")+uid;
+  // Alte Versionen ersetzen beim PATCH alle Zusatzfelder, neue führen sie
+  // zusammen. Deshalb immer alle vorhandenen Werte unverändert mitschicken.
+  JsonDocument body;
+  body["extra"].to<JsonObject>();
+  for(JsonPair p:current["extra"].as<JsonObject>())body["extra"][p.key()]=p.value();
+  body["extra"][FIELD]="\""+list+"\"";
+  String text;
+  serializeJson(body,text);
+  JsonDocument ignored;
+  return request("PATCH","/api/v1/spool/"+String(spool),text,ignored,&filter);
+}
+
+void runLink(const Job &j) {
+  const String uid=uidOf(j.tag);
+  JsonDocument d;
+  Reply r=request("POST","/api/v1/spool/"+String(j.spool)+"/tag","{\"uid\":\""+uid+"\"}",d);
+  if(r.missingRoute)r=changeField(j.spool,uid,true);
+  if(transient(r) && retryLater(j))return;
+  const bool ok=r.status==200 || r.status==201;
+  { InventoryLock guard; refreshNow=true; }
+  // Erneut melden: Ein gekoppelter Browser öffnet dann gleich die Spule.
+  if(ok) { InventoryLock guard; reportedTag=""; }
+  if(!ok && j.created)finishJob(j,false,"Spule Nr. "+String(j.spool)+" angelegt, aber ohne Tag");
+  else finishJob(j,ok,ok?(j.created?"Als Spule Nr. "+String(j.spool)+" angelegt":"Mit Spule Nr. "+String(j.spool)+" verbunden"):
+      r.status==409?String("Tag gehoert in Spoolman schon zu etwas anderem"):"Nicht zugeordnet: "+describe(r));
+}
+
+// Tag melden. Spoolman bietet ihn dann beim Verknüpfen an und kann die Spule
+// im Browser öffnen. Die Antwort nennt eine schon bestehende Zuordnung.
+Reply reportScan(const String &tag,JsonDocument &out) {
+  JsonDocument body,filter;
+  body["uid"]=uidOf(tag);
+  body["reader_id"]="filamentwaage-"+String(uint32_t(ESP.getEfuseMac()&0xFFFFFF),HEX);
+  body["name"]="Filament-Waage";
+  String text;
+  serializeJson(body,text);
+  filter["matched_spool_id"]=true;
+  filter["matched_filament_id"]=true;
+  return request("POST","/api/v1/tag/scan",text,out,&filter);
+}
+void reportNewTag() {
+  String tag;
+  {
+    InventoryLock guard;
+    tag=activeId;
+    if(!uidOf(tag).length()) { reportedTag="";return; }
+    if(tag==reportedTag || !scanSupported || !ready || failed || job.kind!=Kind::None)return;
+    reportedTag=tag;
+  }
+  JsonDocument ignored;
+  if(reportScan(tag,ignored).missingRoute)scanSupported=false;
+}
+
+// Platzhalter-Filament suchen oder anlegen. Wurde er in Spoolman bearbeitet,
+// gehört er zu einer echten Rolle und wird nicht wiederverwendet.
+int placeholderFilament(Reply &r) {
+  JsonDocument list,filter;
+  for(auto k:{"id","name","material"})filter[0][k]=true;
+  filter[0]["vendor"]["id"]=true;
+  r=request("GET","/api/v1/filament?name=%22Neue%20Rolle%22&limit=50","",list,&filter);
+  if(r.status!=200 || !r.parsed)return 0;
+  for(JsonObject f:list.as<JsonArray>())
+    if(f["name"]==NEW_NAME && !String(f["material"]|"").length() && f["vendor"].isNull())return f["id"]|0;
+  JsonDocument created,only;
+  only["id"]=true;
+  // Dichte und Durchmesser sind Pflicht, das Gewicht ist für spätere Wiegungen nötig.
+  r=request("POST","/api/v1/filament","{\"name\":\"Neue Rolle\",\"density\":1.24,\"diameter\":1.75,\"weight\":1000,"
+            "\"comment\":\"Platzhalter der Filament-Waage. Bei der Spule das richtige Filament auswaehlen.\"}",created,&only);
+  return r.parsed?created["id"]|0:0;
+}
+void runCreate(const Job &j) {
+  // Der Bestand auf der Waage kann 30 s alt sein, deshalb direkt nachfragen.
+  JsonDocument known;
+  Reply r=reportScan(j.tag,known);
+  if(transient(r)) { if(!retryLater(j))finishJob(j,false,"Nicht angelegt: "+describe(r));return; }
+  if(!r.missingRoute) {
+    if(r.status!=200 || !r.parsed) { finishJob(j,false,"Nicht angelegt: "+describe(r));return; }
+    const int spool=known["matched_spool_id"]|0;
+    if(spool || (known["matched_filament_id"]|0)) {
+      { InventoryLock guard; refreshNow=true; }
+      finishJob(j,spool>0,spool?"Tag gehoert schon zu Spule Nr. "+String(spool):String("Tag haengt in Spoolman an einem Filament"));
+      return;
+    }
+  }
+  const int filament=placeholderFilament(r);
+  if(!filament) {
+    if(!transient(r) || !retryLater(j))finishJob(j,false,"Nicht angelegt: "+describe(r));
+    return;
+  }
+  JsonDocument created,only;
+  only["id"]=true;
+  r=request("POST","/api/v1/spool","{\"filament_id\":"+String(filament)+"}",created,&only);
+  const int spool=r.parsed?created["id"]|0:0;
+  if(!spool) {
+    // Nicht wiederholen: Kam nur die Antwort nicht an, gäbe es die Spule doppelt.
+    { InventoryLock guard; refreshNow=true; }
+    finishJob(j,false,transient(r)?String("Unklar, bitte in Spoolman nachsehen"):"Nicht angelegt: "+describe(r));
+    return;
+  }
+  InventoryLock guard;
+  job.kind=Kind::Link;       // Verbinden mit Wiederholung übernimmt runLink()
+  job.spool=spool;
+  job.created=true;
+  job.tries=0;
+}
+
+void runUnlink(const Job &j) {
+  const String uid=uidOf(j.tag);
+  bool native=false,field=false;
+  {
+    InventoryLock guard;
+    if(Spool *s=spoolById(j.spool)) { native=contains(s->tags,uid);field=contains(s->fieldTags,uid); }
+  }
+  Reply r;
+  r.status=200;
+  if(native) { JsonDocument d;r=request("DELETE","/api/v1/spool/"+String(j.spool)+"/tag/"+uid,"",d); }
+  if(field && r.status>=200 && r.status<300)r=changeField(j.spool,uid,false);
+  if(transient(r) && retryLater(j))return;
+  const bool ok=r.status>=200 && r.status<300;
+  { InventoryLock guard; refreshNow=true; }
+  finishJob(j,ok,ok?String("Zuordnung geloest"):"Nicht geloest: "+describe(r));
+}
+
+void worker(void*) {
+  uint32_t last=0;
+  bool first=true;
+  for(;;) {
+    Job current;
+    bool due;
+    {
+      InventoryLock guard;
+      current=job;
+    }
+    if(WiFi.status()!=WL_CONNECTED) {
+      if(current.kind==Kind::Weigh) {
+        String text;
+        { InventoryLock guard; text=keepForLater(current); }
+        finishJob(current,true,text);
+      } else if(current.kind!=Kind::None)finishJob(current,false,"Nicht gespeichert: WLAN fehlt");
+      InventoryLock guard;
+      if(!failed)repaint=true;
+      failed=true;
+      message="WLAN fehlt";
+      first=true;
+    } else {
+      if(current.kind==Kind::Weigh)runWeigh(current);
+      else if(current.kind==Kind::Link)runLink(current);
+      else if(current.kind==Kind::Unlink)runUnlink(current);
+      else if(current.kind==Kind::Create)runCreate(current);
+      reportNewTag();
+      {
+        InventoryLock guard;
+        due=first || refreshNow || millis()-last>=(failed?RETRY_MS:REFRESH_MS);
+        refreshNow=false;
+      }
+      if(due) {
+        refresh();
+        last=millis();
+        first=false;
+        bool online;
+        { InventoryLock guard; online=!failed && job.kind==Kind::None; }
+        if(online)sendPending();
+      }
+    }
+    vTaskDelay(pdMS_TO_TICKS(400));
+  }
+}
+
+// Leerer Rückgabewert = Auftrag angenommen.
+String enqueue(Kind kind,const String &tag,int spool,float gross=0,float used=0) {
+  if(job.kind!=Kind::None)return "Letzter Vorgang laeuft noch";
+  if(!ready && !cached)return "Spoolman noch nicht geladen";
+  const bool offline=failed || !ready || WiFi.status()!=WL_CONNECTED;
+  if(kind==Kind::Weigh && offline) {
+    bool replaces=false;
+    for(const auto &p:pending)replaces|=p.spool==spool;
+    if(!replaces && pending.size()>=MAX_PENDING)return "Zu viele offene Wiegungen";
+    resultTag=tag;
+    resultOk=true;
+    resultText=keepForLater({kind,tag,spool,gross,used,0});
+    refreshNow=true;
+    return "";
+  }
+  if(offline)return "Spoolman nicht erreichbar";
+  job.kind=kind;
+  job.tag=tag;
+  job.spool=spool;
+  job.gross=gross;
+  job.used=used;
+  job.tries=0;
+  job.created=false;
+  resultText="";
+  repaint=true;
+  return "";
+}
+String weigh(const String &tag,float gross) {
+  Spool *s=spoolForTag(tag);
+  if(!s)return "Tag ist keiner Spule zugeordnet";
+  if(!scaleCalibrated())return "Waage ist noch nicht kalibriert";
+  if(isPlaceholder(*s))return "Erst Filament in Spoolman waehlen";
+  // Nie ohne passenden Messwert buchen: 0 g würde die Spule in Spoolman leeren.
+  if(!isfinite(gross)) {
+    if(activeId!=tag || !sampleFor(tag))return sampleFresh()?"Keine aktuelle Messung":"Waegezelle misst nicht";
+    gross=liveWeight;
+  }
+  if(gross<MIN_GROSS_G || gross>=SCALE_MAX_WEIGHT_G)return "Gewicht ausserhalb des Messbereichs";
+  return enqueue(Kind::Weigh,tag,s->id,gross,s->used);
+}
+
+// "192.168.178.5" -> "http://192.168.178.5:7912"
+bool normalizeUrl(String text,String &url) {
+  text.trim();
+  if(!text.length()) { url="";return true; }
+  const bool scheme=text.startsWith("http://");
+  if(!scheme && text.indexOf("://")>=0)return false;
+  if(scheme)text=text.substring(7);
+  while(text.endsWith("/"))text.remove(text.length()-1);
+  if(text.endsWith("/api/v1"))text.remove(text.length()-7);
+  if(!text.length() || text.length()>110 || text[0]==':' || text[0]=='/')return false;
+  for(char c:text)if(!isalnum((unsigned char)c) && !strchr(".-_:/",c))return false;
+  if(!scheme && text.indexOf(':')<0 && text.indexOf('/')<0)text+=":7912";
+  url="http://"+text;
+  return true;
+}
+
+void fill(JsonObject o,const Spool &s) {
+  o["id"]=s.id;
+  o["maker"]=s.maker;
+  o["material"]=s.material;
+  o["name"]=s.name;
+  o["color"]=s.color;
+  if(s.hasRemaining)o["remaining"]=s.remaining;
+  if(s.hasTare)o["tare"]=s.tare;
+  JsonArray tags=o["tags"].to<JsonArray>();
+  for(const auto &uid:s.tags)tags.add(tagOf(uid));
+  for(const auto &uid:s.fieldTags)if(!contains(s.tags,uid))tags.add(tagOf(uid));
+}
+void sendJson(AsyncWebServerRequest *q,const JsonDocument &d) {
+  String text;
+  serializeJson(d,text);
+  q->send(200,"application/json",text);
+}
+void answer(AsyncWebServerRequest *q,const String &error) {
+  q->send(error.length()?409:202,"text/plain; charset=utf-8",error);
+}
+}
+
+void spoolmanLoadConfig() { base=preferences.getString("spoolman",""); }
+bool spoolmanMode() { return base.length()>0; }
+bool spoolmanIdle() { return (ready || cached) && job.kind==Kind::None; }
+String spoolmanMessage() { return message; }
+bool spoolmanTakeRepaint() { bool value=repaint;repaint=false;return value; }
+bool spoolmanResultFor(const String &tag,String &text,bool &ok) {
+  if(job.kind!=Kind::None && job.tag==tag) { text="Wird an Spoolman gesendet ...";ok=true;return true; }
+  if(resultText.length() && resultTag==tag) { text=resultText;ok=resultOk;return true; }
+  for(const auto &p:pending)if(p.tag==tag) {
+    ok=!p.problem.length();
+    text=ok?String("Letzte Wiegung noch nicht gesendet"):"Neu wiegen: "+p.problem;
+    return true;
+  }
+  return false;
+}
+void spoolmanBeforeRestart() {
+  InventoryLock guard;
+  if(ready)saveCache(true);
+}
+size_t spoolmanPending() { return pending.size(); }
+String spoolmanManualTag(int spool) {
+  if(!spoolById(spool))return "";
+  manualSpool=spool;
+  resultText="";
+  publish();
+  return "NR-"+String(spool);
+}
+bool spoolmanWeights(const String &tag,SpoolWeights &out) {
+  const Spool *s=spoolForTag(tag);
+  if(!s)return false;
+  out.remaining=s->remaining;out.tare=s->tare;
+  out.hasRemaining=s->hasRemaining;out.hasTare=s->hasTare;
+  out.placeholder=isPlaceholder(*s);
+  return true;
+}
+bool spoolmanOnline() { return ready && !failed; }
+size_t spoolmanChoices(std::vector<SpoolChoice> &out,size_t offset,size_t count) {
+  // Neueste zuerst; Spulen mit Tag am Ende, weil eine Rolle zwei Tags haben kann.
+  std::vector<const Spool*> order;
+  for(int linked=0;linked<2;linked++)for(auto it=spools.rbegin();it!=spools.rend();++it)
+    if(int(it->tags.size() || it->fieldTags.size())==linked)order.push_back(&*it);
+  out.clear();
+  for(size_t i=offset;i<order.size() && i<offset+count;i++) {
+    const Spool &s=*order[i];
+    const bool linked=s.tags.size() || s.fieldTags.size();
+    out.push_back({s.id,ascii(String(s.id)+" "+s.material+" "+s.maker),
+      ascii(s.name).substring(0,20)+(s.hasRemaining?"  Rest "+String(s.remaining,0)+" g":String())+(linked?"  hat Tag":""),s.color});
+  }
+  return order.size();
+}
+void spoolmanLinkFromTouch(const String &tag,int spool) {
+  String error=spoolForTag(tag)?String("Tag ist schon zugeordnet"):!spoolById(spool)?String("Spule nicht gefunden"):enqueue(Kind::Link,tag,spool);
+  if(!error.length())return;
+  resultTag=tag;
+  resultOk=false;
+  resultText="Nicht zugeordnet: "+error;
+}
+String createSpool(const String &tag) {
+  const size_t length=uidOf(tag).length();
+  if(length<8 || length>20 || length%2)return "Kein gueltiger NFC-Tag";
+  if(spoolForTag(tag))return "Tag ist schon zugeordnet";
+  return enqueue(Kind::Create,tag,0);
+}
+void spoolmanCreateFromTouch(const String &tag) {
+  const String error=createSpool(tag);
+  if(!error.length())return;
+  resultTag=tag;
+  resultOk=false;
+  resultText="Nicht angelegt: "+error;
+}
+void spoolmanWeighFromTouch(const String &tag) {
+  String error=weigh(tag,NAN);
+  if(!error.length())return;
+  resultTag=tag;
+  resultOk=false;
+  resultText="Nicht gewogen: "+error;
+}
+Startup::Link spoolmanLink() {
+  InventoryLock guard;
+  return Startup::classify(true,true,false,false,WiFi.status()==WL_CONNECTED && uint32_t(WiFi.localIP())!=0,
+                           ready,ready,failed);
+}
+void beginSpoolman() {
+  loadStorage();
+  if(xTaskCreatePinnedToCore(worker,"Spoolman",10240,nullptr,1,nullptr,0)!=pdPASS) {
+    failed=true;
+    message="Zu wenig Speicher";
+  }
+}
+
+void spoolmanRoutes() {
+  server.on("/api/spoolman/status",HTTP_GET,[](AsyncWebServerRequest *q) {
+    InventoryLock guard;
+    JsonDocument d;
+    d["enabled"]=spoolmanMode();
+    d["url"]=base;
+    d["ready"]=ready;
+    d["failed"]=failed;
+    d["message"]=spoolmanMode()?message:String("Nicht eingerichtet");
+    d["busy"]=job.kind!=Kind::None;
+    d["reader"]=nfcReady;
+    d["manual"]=isManualTag(activeId);
+    d["loaded"]=autoWeighPhase()!=AutoPhase::Empty && sampleFresh();
+    d["tag"]=activeId;
+    d["calibrated"]=scaleCalibrated();
+    if(hxHasSample && scaleCalibrated())d["gross"]=liveWeight;
+    d["measured"]=scaleCalibrated() && activeId.length() && sampleFor(activeId);
+    d["decimals"]=weightDecimals;
+    if(const Spool *s=spoolForTag(activeId))fill(d["spool"].to<JsonObject>(),*s);
+    JsonArray open=d["pending"].to<JsonArray>();
+    for(const auto &p:pending) {
+      JsonObject o=open.add<JsonObject>();
+      o["spool"]=p.spool;o["gross"]=p.gross;o["problem"]=p.problem;
+    }
+    if(resultText.length()) {
+      d["result"]["tag"]=resultTag;
+      d["result"]["ok"]=resultOk;
+      d["result"]["text"]=resultText;
+    }
+    sendJson(q,d);
+  });
+  server.on("/api/spoolman/spools",HTTP_GET,[](AsyncWebServerRequest *q) {
+    InventoryLock guard;
+    const size_t offset=max(0L,q->arg("offset").toInt());
+    JsonDocument d;
+    d["total"]=spools.size();
+    JsonArray list=d["spools"].to<JsonArray>();
+    for(size_t i=offset;i<spools.size() && i<offset+25;i++)fill(list.add<JsonObject>(),spools[i]);
+    sendJson(q,d);
+  });
+  server.on("/api/spoolman/config",HTTP_POST,[](AsyncWebServerRequest *q,JsonVariant &body) {
+    if(!q->hasHeader("X-Setup")) { q->send(400);return; }
+    InventoryLock guard;
+    String url;
+    if(serverMode()) { q->send(409,"text/plain; charset=utf-8","Erst von Spulenwerk entkoppeln.");return; }
+    if(!normalizeUrl(body["url"]|"",url)) {
+      q->send(400,"text/plain; charset=utf-8","Adresse ungültig. Beispiel: http://192.168.178.5:7912 (https wird nicht unterstützt)");
+      return;
+    }
+    if(url!=base && pending.size()) {
+      q->send(409,"text/plain; charset=utf-8","Es gibt noch offene Wiegungen für diesen Server. Erst senden lassen oder auf der Startseite verwerfen.");
+      return;
+    }
+    const bool stored=url.length()?preferences.putString("spoolman",url)==url.length():
+                      !preferences.isKey("spoolman") || preferences.remove("spoolman");
+    if(!stored) { q->send(500,"text/plain; charset=utf-8","Speichern fehlgeschlagen.");return; }
+    restartAt=millis()+1500;
+    q->send(200,"text/plain; charset=utf-8",url);
+  });
+  server.on("/api/spoolman/weigh",HTTP_POST,[](AsyncWebServerRequest *q) {
+    if(!q->hasHeader("X-Setup")) { q->send(400);return; }
+    InventoryLock guard;
+    // Ohne "gross" zählt nur die aktuelle Messung der aufgelegten Rolle.
+    answer(q,weigh(q->arg("tag"),q->hasArg("gross")?q->arg("gross").toFloat():NAN));
+  });
+  server.on("/api/spoolman/discard",HTTP_POST,[](AsyncWebServerRequest *q) {
+    if(!q->hasHeader("X-Setup")) { q->send(400);return; }
+    InventoryLock guard;
+    dropPending(q->arg("spool").toInt());
+    q->send(200);
+  });
+  server.on("/api/spoolman/link",HTTP_POST,[](AsyncWebServerRequest *q) {
+    if(!q->hasHeader("X-Setup")) { q->send(400);return; }
+    InventoryLock guard;
+    const String tag=q->arg("tag");
+    const int id=q->arg("spool").toInt();
+    const size_t length=uidOf(tag).length();
+    if(length<8 || length>20 || length%2) { answer(q,"Kein gueltiger NFC-Tag");return; }
+    if(spoolForTag(tag)) { answer(q,"Tag ist schon zugeordnet. Erst die Zuordnung loesen.");return; }
+    if(!spoolById(id)) { answer(q,"Spule nicht gefunden");return; }
+    answer(q,enqueue(Kind::Link,tag,id));
+  });
+  server.on("/api/spoolman/create",HTTP_POST,[](AsyncWebServerRequest *q) {
+    if(!q->hasHeader("X-Setup")) { q->send(400);return; }
+    InventoryLock guard;
+    answer(q,createSpool(q->arg("tag")));
+  });
+  server.on("/api/spoolman/choose",HTTP_POST,[](AsyncWebServerRequest *q) {
+    if(!q->hasHeader("X-Setup")) { q->send(400);return; }
+    InventoryLock guard;
+    const int id=q->arg("spool").toInt();
+    if(!spoolById(id)) { answer(q,"Spule nicht gefunden");return; }
+    if(autoWeighPhase()==AutoPhase::Empty || !sampleFresh() || menuActive()) { answer(q,"Erst eine Rolle auflegen");return; }
+    if(activeId.length() && !isManualTag(activeId)) { answer(q,"Es liegt schon eine Rolle mit NFC-Tag auf");return; }
+    autoWeighChoose(id);
+    answer(q,"");
+  });
+  server.on("/api/spoolman/unlink",HTTP_POST,[](AsyncWebServerRequest *q) {
+    if(!q->hasHeader("X-Setup")) { q->send(400);return; }
+    InventoryLock guard;
+    const String tag=q->arg("tag");
+    const Spool *s=spoolForTag(tag);
+    if(!s || isManualTag(tag)) { answer(q,"Tag ist keiner Spule zugeordnet");return; }
+    answer(q,enqueue(Kind::Unlink,tag,s->id));
+  });
+}
+
+void spoolmanPages() {
+  server.on("/",HTTP_GET,[](AsyncWebServerRequest *q) {
+    if(wifiSetupMode)q->redirect("/setup");
+    else q->send(200,"text/html; charset=utf-8",SPOOLMAN_DASHBOARD);
+  });
+  server.on("/spools",HTTP_GET,[](AsyncWebServerRequest *q) { q->redirect("/"); });
+}

@@ -1,0 +1,38 @@
+#pragma once
+#include <Arduino.h>
+#include <vector>
+#include "Startup.h"
+
+// Direkte Anbindung an Spoolman (REST, HTTP). Alternative zu Spulenwerk.
+// Spoolman ist die einzige Datenquelle; auf SD und Tags wird nichts geschrieben.
+void spoolmanLoadConfig();   // nach preferences.begin(), vor dem Startbild
+bool spoolmanMode();         // Adresse hinterlegt?
+void beginSpoolman();        // startet den Netzwerk-Task
+void spoolmanRoutes();
+void spoolmanPages();        // nur im Spoolman-Betrieb: eigene Startseite
+
+// Alle folgenden Aufrufe nur mit gehaltenem InventoryLock.
+bool spoolmanIdle();         // geladen und kein Auftrag offen
+String spoolmanMessage();
+bool spoolmanTakeRepaint();
+bool spoolmanResultFor(const String &tag,String &text,bool &ok);
+void spoolmanWeighFromTouch(const String &tag);
+Startup::Link spoolmanLink();
+
+// Remote.cpp: frischer Messwert, der bei genau diesem Tag entstanden ist.
+bool sampleFor(const String &tag);
+bool sampleFresh();
+bool scaleCalibrated();      // false, solange nur der Grundwert aus Config.h gilt
+uint32_t sampleCount();
+
+// Für das Menü am Display.
+struct SpoolChoice { int id; String line1,line2,color; };
+size_t spoolmanChoices(std::vector<SpoolChoice> &out,size_t offset,size_t count);  // liefert Gesamtzahl
+void spoolmanLinkFromTouch(const String &tag,int spool);
+void spoolmanCreateFromTouch(const String &tag);  // Platzhalter-Spule mit diesem Tag anlegen
+size_t spoolmanPending();    // gespeicherte, noch nicht gesendete Wiegungen
+String spoolmanManualTag(int spool);  // Kennung für eine von Hand gewählte Spule
+struct SpoolWeights { float remaining=0,tare=0; bool hasRemaining=false,hasTare=false,placeholder=false; };
+bool spoolmanWeights(const String &tag,SpoolWeights &out);
+bool spoolmanOnline();
+void spoolmanBeforeRestart();  // letzten Stand in den Flash schreiben
