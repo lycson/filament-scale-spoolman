@@ -19,7 +19,7 @@ constexpr uint16_t PN532_SCAN_TIMEOUT_MS = 200;
 constexpr uint16_t PN532_FIELD_SETTLE_MS = 10;
 constexpr bool ENABLE_DEBUG = true;
 // Bei jeder veröffentlichten Firmwareänderung um 0.1 erhöhen.
-constexpr char FIRMWARE_VERSION[] = "6.7-spoolman16";
+constexpr char FIRMWARE_VERSION[] = "6.7-spoolman17";
 // Adresse der Installationsseite mit manifest.json und firmware.bin. Setzt der
 // Bauablauf auf GitHub selbst; leer = kein Update-Knopf in der WebUI.
 #ifndef UPDATE_URL

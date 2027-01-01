@@ -58,7 +58,7 @@ const T=new Map(Object.entries({
 'Update wird übertragen. Waage nicht ausschalten…':'Transferring update. Do not switch off the scale…','Update fehlgeschlagen. Die bisherige Version läuft weiter.':'Update failed. The previous version keeps running.',
 'Übertragen. Die Waage startet neu…':'Transferred. The scale is restarting…','Die Waage meldet sich nicht mit der neuen Version. Bitte Seite neu laden.':'The scale does not report the new version. Please reload the page.',
 'Update wird übertragen…':'Transferring update…','Update wird übertragen … Weiterleitung in 20 Sekunden.':'Transferring update … Redirecting in 20 seconds.','Update fehlgeschlagen':'Update failed','Update fehlgeschlagen.':'Update failed.',
-'NTP-Zeitserver':'Time server (NTP)','Im lokalen Betrieb wird NTP verwendet. Gekoppelte Waagen erhalten die Uhrzeit direkt von Spulenwerk.':'The scale gets the time from this server.',
+'NTP-Zeitserver':'Time server (NTP)','Von diesem Server holt die Waage ihre Uhrzeit.':'The scale gets its time from this server.','Diese Waage ist gekoppelt und bekommt die Uhrzeit von Spulenwerk.':'This scale is paired and gets its time from Spulenwerk.',
 'NTP-Server speichern':'Save time server','NTP-Server gespeichert.':'Time server saved.','Speichern fehlgeschlagen.':'Saving failed.','Speichern fehlgeschlagen':'Saving failed',
 'Uhrzeit aktualisieren':'Update time now','Zeitserver nicht erreichbar.':'Time server not reachable.',
 'Kalibriert die Touchpositionen dauerhaft für dieses LCD.':'Calibrates the touch positions of this display permanently.','Touchscreen kalibrieren':'Calibrate touchscreen',

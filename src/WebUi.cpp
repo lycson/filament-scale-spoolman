@@ -209,6 +209,7 @@ void web()  {
     parts.push_back(SETTINGS_SYNC);
     parts.push_back(SETTINGS_NET);
     parts.push_back(SETTINGS_NTP_VALUE);
+    if(serverMode())parts.push_back("<script>document.querySelector('#ntp').previousElementSibling.textContent='Diese Waage ist gekoppelt und bekommt die Uhrzeit von Spulenwerk.'</script>");
     parts.push_back(SETTINGS_TOUCH);
     parts.push_back(SETTINGS_WEIGHT_FORMAT);
     parts.push_back("<script type=\"application/json\" id=\"rgbLedTexts\">");

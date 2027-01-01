@@ -4,7 +4,8 @@ Alle Versionen bauen auf der Firmware 6.7 von e2mars82 auf. Deren Änderungen st
 
 | Version | Neu |
 | --- | --- |
-| **spoolman16** | Display, Weboberfläche und Anleitung auch auf Englisch. Die Einstellungsseite wird immer vollständig geladen. |
+| **spoolman17** | Verständlicherer Text zum Zeitserver. |
+| spoolman16 | Display, Weboberfläche und Anleitung auch auf Englisch. Die Einstellungsseite wird immer vollständig geladen. |
 | spoolman15 | Einstellige Gewichte stehen bei ganzen Gramm an der richtigen Stelle. |
 | spoolman14 | Ruhige Gewichtsanzeige ohne Flackern. Schwankungen unter 0,3 g werden nicht angezeigt, gespeichert wird der genaue Wert. |
 | spoolman13 | Installation im Browser und Updates per Knopf. Abgebrochene oder beschädigte Updates lassen die alte Version laufen. |
