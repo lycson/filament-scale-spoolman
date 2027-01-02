@@ -98,7 +98,9 @@ Vorher zeigt die Waage kein Gewicht an.
 3. Loslassen. Nach ein paar Sekunden steht dort „Gespeichert“.
 4. Die Rolle abnehmen.
 
-Manchmal speichert die Waage mit Absicht nicht von selbst, etwa wenn die Rolle über 50 g schwerer ist als in Spoolman. Dann prüfst du den Wert und tippst auf **WIEGEN**.
+Manchmal speichert die Waage mit Absicht nicht von selbst, etwa wenn die Rolle über 50 g schwerer ist als in Spoolman. Dann prüfst du den Wert und tippst auf **WIEGEN**. Liegt weniger auf als die leere Spule wiegt, fragt die Waage vor dem Speichern nach.
+
+**SPULE** zeigt zur erkannten oder zuletzt gewogenen Spule Lagerort, Drucktemperatur, Rest, Leergewicht und letzte Benutzung aus Spoolman.
 
 ### Eine neue Rolle anlegen
 
@@ -108,6 +110,14 @@ Manchmal speichert die Waage mit Absicht nicht von selbst, etwa wenn die Rolle �
 4. Bei einer neuen Spule in Spoolman die **Spule** bearbeiten und statt „Neue Rolle“ das richtige Filament wählen.
 
 Das Filament „Neue Rolle“ ist nur ein Platzhalter. Benenne es nicht um. Solange es eingetragen ist, lässt sich die Spule nicht wiegen.
+
+### Verpackte Rollen einlagern
+
+Eine noch eingeschweißte Rolle muss nicht auf die Waage:
+
+1. Bei leerer Waage auf **TAG LESEN** tippen und nur den Tag an den Leser halten.
+2. Auf **ZUORDNEN** tippen und die Spule wie oben auswählen oder neu anlegen.
+3. Den Tag zur Rolle legen. Gewogen wird dabei nichts, in Spoolman bleibt die Spule voll.
 
 ### Das Leergewicht muss stimmen
 

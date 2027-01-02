@@ -98,7 +98,9 @@ Before this, the scale shows no weight.
 3. Let go. After a few seconds it says "Saved".
 4. Remove the spool.
 
-Sometimes the scale deliberately does not save by itself, for example if the spool is more than 50 g heavier than in Spoolman. Check the value, then tap **WEIGH**.
+Sometimes the scale deliberately does not save by itself, for example if the spool is more than 50 g heavier than in Spoolman. Check the value, then tap **WEIGH**. If the weight is less than the empty spool, the scale asks before saving.
+
+**SPOOL** shows the storage location, print temperature, remaining filament, empty weight and last use from Spoolman for the detected or last weighed spool.
 
 ### Adding a new spool
 
@@ -108,6 +110,14 @@ Sometimes the scale deliberately does not save by itself, for example if the spo
 4. For a new spool, edit the **spool** in Spoolman and replace "New spool" with the right filament.
 
 The filament "New spool" is only a placeholder. Do not rename it. As long as it is set, the spool cannot be weighed.
+
+### Storing sealed spools
+
+A spool that is still sealed does not have to go on the scale:
+
+1. With the scale empty, tap **READ TAG** and hold only the tag to the reader.
+2. Tap **ASSIGN** and pick or create the spool as described above.
+3. Put the tag with the spool. Nothing is weighed, and the spool stays full in Spoolman.
 
 ### The empty weight must be right
 

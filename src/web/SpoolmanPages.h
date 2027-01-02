@@ -122,7 +122,11 @@ async function send(path,args){
   }catch{alert('Waage nicht erreichbar')}
   sending=false;
 }
-$('weigh').onclick=()=>send('weigh',{tag:state.tag});
+$('weigh').onclick=()=>{
+  const s=state.spool,light=s&&s.tare!=null&&state.gross<s.tare;
+  if(!light)send('weigh',{tag:state.tag});
+  else if(confirm('Es liegt weniger auf als die leere Spule wiegt. Wirklich als leer speichern?'))send('weigh',{tag:state.tag,confirm:1});
+};
 $('unlink').onclick=()=>confirm('Zuordnung in Spoolman lösen? Die Spule selbst bleibt erhalten.')&&send('unlink',{tag:state.tag});
 $('link').onclick=()=>$('choice').value?(state.tag&&!state.manual?send('link',{tag:state.tag,spool:$('choice').value}):send('choose',{spool:$('choice').value})):alert('Bitte eine Spule auswählen.');
 $('create').onclick=()=>send('create',{tag:state.tag});

@@ -9,7 +9,7 @@ static bool testHold=false,testStart=false;
 #endif
 
 namespace {
-enum class Page : uint8_t { None, Main, Calibrate, Spools, Info };
+enum class Page : uint8_t { None, Main, Calibrate, Spools, Info, Details };
 Page page=Page::None;
 uint32_t restartAsked=0, infoDrawn=0;
 
@@ -195,12 +195,58 @@ void drawInfo() {
   if(spoolmanMode())entry(tr("OFFENE WIEGUNGEN","PENDING WEIGHINGS"),String(spoolmanPending()),spoolmanPending()?C_ORANGE:C_TEXT);
   entry(tr("NFC-LESER","NFC READER"),nfcReady?tr("bereit","ready"):nfcGivenUp()?tr("nicht gefunden","not found"):tr("wird gesucht ...","searching ..."),nfcReady?C_GREEN:C_ORANGE);
   entry(tr("WAEGEZELLE","LOAD CELL"),sampleFresh()?tr("misst","measuring"):tr("keine Messwerte","no readings"),sampleFresh()?C_GREEN:C_ORANGE);
-  entry(tr("FREIER SPEICHER","FREE MEMORY"),String(ESP.getFreeHeap()/1024)+" KB",C_TEXT);
+  entry(tr("FREIER SPEICHER","FREE MEMORY"),String(usableHeap()/1024)+" KB",C_TEXT);
   entry(tr("LAUFZEIT","UPTIME"),String(millis()/3600000)+" h "+String(millis()/60000%60)+" min",C_TEXT);
   entry("FIRMWARE",FIRMWARE_VERSION,C_TEXT);
   if(nfcGivenUp())button(8,416,148,44,tr("NFC SUCHEN","FIND NFC"),C_PANEL);
   if(nfcGivenUp())button(164,416,148,44,tr("Zurueck","Back"),C_BLUE);
   else button(8,416,304,44,tr("Zurueck","Back"),C_BLUE);
+}
+// --- Daten einer Spule aus Spoolman ---
+String detailTag,detailShown;
+bool detailLifted=false;
+String detailText(const SpoolDetails &s) {
+  return String(s.id)+"|"+s.maker+"|"+s.material+"|"+s.name+"|"+s.color+"|"+s.location+"|"+String(s.nozzle)+"|"+String(s.bed)+"|"+
+         String(s.remaining,1)+"|"+String(s.tare,1)+"|"+String(uint32_t(s.lastUsed))+"|"+String(s.hasRemaining)+String(s.hasTare);
+}
+void drawDetails() {
+  SpoolDetails s;
+  if(!spoolmanDetails(detailTag,s)) {
+    detailShown="";
+    title(tr("Spule","Spool"));
+    line(tr("Nicht mehr in Spoolman","No longer in Spoolman"),80,C_ORANGE);
+    button(8,416,304,44,tr("Zurueck","Back"),C_BLUE);
+    return;
+  }
+  detailShown=detailText(s);
+  title(String(tr("Spule Nr. ","Spool No. "))+String(s.id));
+  screen.fillRoundRect(14,46,58,46,8,color565(s.color));
+  screen.drawRoundRect(14,46,58,46,8,C_TEXT);
+  screen.setTextColor(C_TEXT);
+  screen.setTextSize(2);
+  screen.setCursor(84,48);screen.print(s.material.substring(0,19));
+  screen.setCursor(84,74);screen.print(s.maker.substring(0,19));
+  line(s.name,106,C_TEXT,s.name.length()>24?1:2);
+  int y=138;
+  auto entry=[&](const char *name,const String &value) {
+    label(name,14,y,C_MUTED);
+    const bool known=value.length()>0;
+    line(known?value:String(tr("nicht eingetragen","not entered")),y+13,known?C_TEXT:C_MUTED,value.length()>24?1:2);
+    y+=53;
+  };
+  entry(tr("LAGERORT","LOCATION"),s.location);
+  String heat;
+  if(s.nozzle>0)heat=String(tr("Duese ","Nozzle "))+String(s.nozzle)+" C";
+  if(s.bed>0)heat+=String(heat.length()?"  ":"")+tr("Bett ","Bed ")+String(s.bed)+" C";
+  entry(tr("DRUCKTEMPERATUR","PRINT TEMPERATURE"),heat);
+  entry(tr("REST","LEFT"),s.hasRemaining?String(lroundf(s.remaining))+" g":String());
+  entry(tr("LEERGEWICHT","EMPTY WEIGHT"),s.hasTare?String(lroundf(s.tare))+" g":String());
+  char when[20]="";
+  tm local;
+  if(s.lastUsed && localtime_r(&s.lastUsed,&local))strftime(when,sizeof(when),english.load()?"%Y-%m-%d %H:%M":"%d.%m.%Y %H:%M",&local);
+  label(tr("ZULETZT BENUTZT","LAST USED"),14,y,C_MUTED);
+  line(when[0]?when:tr("noch nie","never"),y+13,when[0]?C_TEXT:C_MUTED);
+  button(8,416,304,44,tr("Zurueck","Back"),C_BLUE);
 }
 bool inside(int x,int y,int left,int top,int width,int height) {
   return x>=left && x<left+width && y>=top && y<top+height;
@@ -224,16 +270,28 @@ void menuOpenCalibrate() {
   go(Step::Empty);
 }
 void menuOpenSpools(const String &tag) { page=Page::Spools;spoolTag=tag;spoolOffset=0;menuDraw(); }
+void menuOpenDetails(const String &tag) { page=Page::Details;detailTag=tag;detailLifted=!autoWeighLoaded();infoDrawn=millis();menuDraw(); }
 void menuDraw() {
   if(page==Page::Main)drawMain();
   else if(page==Page::Calibrate)drawCalibrate();
   else if(page==Page::Spools)drawSpools();
   else if(page==Page::Info)drawInfo();
+  else if(page==Page::Details)drawDetails();
 }
 void menuLive() {
   if(page==Page::Main && restartAsked && millis()-restartAsked>5000) { restartAsked=0;drawMain(); }
   else if(page==Page::Info && millis()-infoDrawn>5000)drawInfo();
   else if(page==Page::Spools && spoolTag.length() && activeId.length() && activeId!=spoolTag)close();
+  else if(page==Page::Details) {
+    // Die nächste aufgelegte Rolle soll ohne Umweg gewogen werden.
+    if(sampleFresh() && liveWeight<20)detailLifted=true;
+    if(detailLifted && sampleFresh() && liveWeight>=30) { close();return; }
+    if(millis()-infoDrawn>2000) {
+      infoDrawn=millis();
+      SpoolDetails s;
+      if(!spoolmanDetails(detailTag,s)?detailShown.length()>0:detailText(s)!=detailShown)drawDetails();
+    }
+  }
   if(page!=Page::Calibrate)return;
   if(step==Step::Taring) {
     // Erst ein Messwert nach der ausgeführten Tara zählt.
@@ -261,6 +319,7 @@ void menuLive() {
   }
 }
 void menuTouch(int x,int y) {
+  if(page==Page::Details) { if(y>=410)close();return; }
   if(page==Page::Info) {
     if(y>=410 && x<160 && nfcGivenUp()) {
       nfcRetry();
@@ -403,7 +462,7 @@ void testRoutes() {
   server.on("/api/test/startup",HTTP_POST,[](AsyncWebServerRequest *q) { InventoryLock guard;testStart=true;q->send(200); });
   server.on("/api/test/lang",HTTP_GET,[](AsyncWebServerRequest *q) { preferences.remove("lang");languageFromBrowser(q);q->send(200,"text/plain",english.load()?"en":"de"); });
   server.on("/api/test/heap",HTTP_GET,[](AsyncWebServerRequest *q) {
-    q->send(200,"text/plain",String(ESP.getFreeHeap())+" min "+String(ESP.getMinFreeHeap())+" block "+String(ESP.getMaxAllocHeap()));
+    q->send(200,"text/plain",String(usableHeap())+" min "+String(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT))+" block "+String(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
   });
   // Spannungen in mV (10 je Sekunde) durch die Ladeerkennung schicken, Antwort ist ein Zustand je Sekunde.
   server.on("/api/test/charge",HTTP_POST,[](AsyncWebServerRequest *q) {

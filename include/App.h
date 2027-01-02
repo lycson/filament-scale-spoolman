@@ -54,6 +54,8 @@ constexpr uint16_t C_BLUE=0x3D7F, C_GREEN=0x05E0, C_ORANGE=0xFD20, C_RED=0xF986;
 constexpr uint16_t C_PRESSED=0x4208;
 
 extern std::vector<Roll> rolls;
+// ESP.getFreeHeap() zählt rund 33 KB mit, in denen weder Texte noch Listen liegen können.
+inline uint32_t usableHeap() { return heap_caps_get_free_size(MALLOC_CAP_8BIT); }
 extern std::vector<String> customMakers, customMaterials;
 extern std::vector<SpoolType> spoolTypes;
 extern HX711 scale;

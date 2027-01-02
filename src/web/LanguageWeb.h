@@ -32,6 +32,7 @@ const T=new Map(Object.entries({
 'Doch eine andere Spule?':'Is it a different spool?','Welche Spule liegt auf?':'Which spool is on the scale?',
 'Verwerfen':'Discard','Diese Wiegung verwerfen?':'Discard this weighing?','Waage nicht erreichbar':'Scale not reachable','Vorgang fehlgeschlagen':'Something went wrong',
 'Zuordnung in Spoolman lösen? Die Spule selbst bleibt erhalten.':'Unassign the tag in Spoolman? The spool itself is kept.',
+'Es liegt weniger auf als die leere Spule wiegt. Wirklich als leer speichern?':'The weight is less than the empty spool. Really save it as empty?',
 'Bitte eine Spule auswählen.':'Please choose a spool.',
 // Hinweise ohne Spoolman
 'Nutzt du Spoolman?':'Do you use Spoolman?',

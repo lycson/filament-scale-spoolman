@@ -18,6 +18,10 @@ String spoolmanMessage();
 bool spoolmanTakeRepaint();
 bool spoolmanResultFor(const String &tag,String &text,bool &ok);
 void spoolmanWeighFromTouch(const String &tag);
+struct Roll;
+Roll *spoolmanRoll(const String &id);  // nur kurz benutzen, der Platz wird wiederverwendet
+void spoolmanForgetScan();   // nächstes Lesen neu melden, alte Ergebnismeldung löschen
+bool spoolmanLighterThanEmpty(const String &tag,float gross);
 Startup::Link spoolmanLink();
 
 // Remote.cpp: frischer Messwert, der bei genau diesem Tag entstanden ist.
@@ -35,5 +39,13 @@ size_t spoolmanPending();    // gespeicherte, noch nicht gesendete Wiegungen
 String spoolmanManualTag(int spool);  // Kennung für eine von Hand gewählte Spule
 struct SpoolWeights { float remaining=0,tare=0; bool hasRemaining=false,hasTare=false,placeholder=false; };
 bool spoolmanWeights(const String &tag,SpoolWeights &out);
+struct SpoolDetails {
+  int id=0,nozzle=0,bed=0;  // Grad Celsius, 0 = nicht eingetragen
+  String maker,material,name,color,location;
+  float remaining=0,tare=0;
+  bool hasRemaining=false,hasTare=false;
+  time_t lastUsed=0;
+};
+bool spoolmanDetails(const String &tag,SpoolDetails &out);
 bool spoolmanOnline();
 void spoolmanBeforeRestart();  // letzten Stand in den Flash schreiben

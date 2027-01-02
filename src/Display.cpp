@@ -221,18 +221,29 @@ static void drawAlert() {
   screen.fillRect(0,36,320,11,shownAlert.length()?C_ORANGE:C_BG);
   if(shownAlert.length())label(shownAlert.substring(0,52),max(4,(320-int(shownAlert.length())*6)/2),38,C_BG);
 }
+// Dritte Zahl im Hauptfeld: ohne aufgelegte Rolle gibt es keine Differenz.
+static float thirdValue(const Roll &r,float net) { return autoWeighUnloaded()?r.weight:net-r.weight; }
+// Spule für die Taste SPULE: die erkannte oder die zuletzt gewogene.
+static String detailsTag() {
+  if(findRoll(activeId))return activeId;
+  const String last=autoWeighLastTag();
+  return !activeId.length() && findRoll(last)?last:String();
+}
 // Freies Feld im Spoolman-Betrieb: führt durch Auflegen und Ausrichten.
 static void drawGuide() {
   const char *head=tr("Rolle auflegen","Place a spool");
   const char *line="";
   if(!sampleFresh()) { head=tr("Keine Messwerte","No readings");line=tr("Waegezelle antwortet nicht. Kabel pruefen.","Load cell not responding. Check wires."); }
   else if(!scaleCalibrated()) { head=tr("Erst kalibrieren","Calibrate first");line=tr("Bekanntes Gewicht holen, KALIBRIEREN tippen.","Get a known weight, then tap CALIBRATE."); }
+  else if(autoWeighPhase()==AutoPhase::Read) { head=tr("Tag an den Leser","Tag to the reader");line=tr("Ohne Rolle. Es wird nichts gewogen.","No spool needed. Nothing is weighed."); }
   else if(autoWeighPhase()==AutoPhase::Search) { head=tr("Tag ausrichten","Align the tag");line=tr("Rolle langsam drehen, Tag zum Leser.","Turn the spool slowly, tag to reader."); }
   else if(autoWeighPhase()==AutoPhase::NoTag) { 
     head=nfcGivenUp()?tr("Welche Spule liegt auf?","Which spool is it?"):tr("Kein Tag gefunden","No tag found");
     line=nfcGivenUp()?tr("SPULE WAEHLEN tippen.","Tap CHOOSE SPOOL."):tr("SUCHEN: noch einmal. LISTE: Spule waehlen.","SEARCH: try again. LIST: choose spool.");
   }
   else if(liveWeight<-20) { head=tr("Nullpunkt falsch","Zero is off");line=tr("Waage leeren und TARA tippen.","Empty the scale and tap TARE."); }
+  else if(autoWeighReadFailed())line=tr("Kein Tag gelesen. Naeher an den Leser halten.","No tag read. Hold it closer to the reader.");
+  else if(autoWeighCanRead())line=tr("Oder TAG LESEN, ohne zu wiegen.","Or READ TAG, without weighing.");
   screen.print(head);
   label(line,22,219,C_MUTED);
   String text;
@@ -332,20 +343,23 @@ void draw()  {
       label(String(tr("SPULE: ","SPOOL: "))+r->spoolType,190,222);
       label(String(lroundf(r->spoolWeight))+" g Offset",190,232);
     }
-    label(spoolmanMode()?tr("DIFFERENZ ZU SPOOLMAN","DIFFERENCE TO SPOOLMAN"):tr("VERBRAUCH SEIT LETZTER WIEGUNG","USED SINCE LAST WEIGHING"),22,258);
+    label(autoWeighUnloaded()?tr("REST LAUT SPOOLMAN","LEFT ACCORDING TO SPOOLMAN"):spoolmanMode()?tr("DIFFERENZ ZU SPOOLMAN","DIFFERENCE TO SPOOLMAN"):tr("VERBRAUCH SEIT LETZTER WIEGUNG","USED SINCE LAST WEIGHING"),22,258);
     String note;
     bool noteOk=false;
     if(spoolmanMode()) {
       bool show=autoWeighNote(note,noteOk);
       if(!show && spoolmanResultFor(activeId,note,noteOk)) {
         show=true;
-        if(noteOk && note.length()<=30 && !note.endsWith("..."))note+=tr(" - Rolle abnehmen"," - remove spool");
+        if(noteOk && !autoWeighUnloaded() && note.length()<=30 && !note.endsWith("..."))note+=tr(" - Rolle abnehmen"," - remove spool");
       }
+      SpoolDetails details;
       if(show)label(note.substring(0,47),22,306,noteOk?C_GREEN:C_ORANGE);
+      else if(autoWeighUnloaded() && spoolmanDetails(activeId,details) && details.location.length())
+        label((String(tr("Lagerort: ","Location: "))+details.location).substring(0,47),22,306,C_TEXT);
     }
     // Verbrauch gemäß Datenmodell: aktuelles Materialgewicht minus zuletzt
     // in der Rollen-Datenbank gespeichertes Materialgewicht.
-    drawLive(liveTexts[2],shownWeight(net-r->weight));
+    drawLive(liveTexts[2],shownWeight(thirdValue(*r,net)));
   }
   else {
     screen.setTextColor(C_TEXT);
@@ -372,13 +386,18 @@ void draw()  {
   // nutzt der größere Wiegen-Button; NFC-Tags werden weiterhin automatisch gelesen.
   if(!scaleCalibrated() && (r || !spoolmanMode() || !activeId.length()))button(84,344,230,62,tr("KALIBRIEREN","CALIBRATE"),C_ORANGE);
   else if(r && isManualTag(activeId)) {
-    button(84,344,146,62,tr("SENDEN","SEND"),inventoryWritable()?C_GREEN:C_MUTED);
+    button(84,344,146,62,autoWeighEmptyAsked()?tr("LEER?","EMPTY?"):tr("SENDEN","SEND"),autoWeighEmptyAsked()?C_ORANGE:inventoryWritable()?C_GREEN:C_MUTED);
     button(236,344,78,62,tr("LISTE","LIST"),C_BLUE);
   }
-  else if(r && spoolmanMode())button(84,344,230,62,tr("WIEGEN","WEIGH"),inventoryWritable()?C_GREEN:C_MUTED);
+  else if(r && autoWeighUnloaded())button(84,344,230,62,tr("TAG LESEN","READ TAG"),C_BLUE);
+  else if(r && spoolmanMode())button(84,344,230,62,autoWeighEmptyAsked()?tr("WIRKLICH LEER?","REALLY EMPTY?"):tr("WIEGEN","WEIGH"),autoWeighEmptyAsked()?C_ORANGE:inventoryWritable()?C_GREEN:C_MUTED);
   else if(r) {
     button(84,344,152,62,tr("WIEGEN","WEIGH"),inventoryWritable()?C_GREEN:C_MUTED);
     button(240,344,74,62,tr("SPULE","SPOOL"),inventoryWritable()?C_BLUE:C_MUTED);
+  }
+  else if(autoWeighUnloaded()) {
+    button(84,344,146,62,tr("ZUORDNEN","ASSIGN"),inventoryWritable()?C_BLUE:C_MUTED);
+    button(236,344,78,62,tr("LESEN","READ"),C_BLUE);
   }
   else if(spoolmanMode() && activeId.length())button(84,344,230,62,tr("ZUORDNEN","ASSIGN"),inventoryWritable()?C_BLUE:C_MUTED);
   else if(spoolmanMode() && autoWeighPhase()==AutoPhase::NoTag && sampleFresh()) {
@@ -388,8 +407,13 @@ void draw()  {
       button(202,344,112,62,tr("LISTE","LIST"),C_BLUE);
     }
   }
+  else if(spoolmanMode() && autoWeighPhase()==AutoPhase::Read)button(84,344,230,62,tr("ABBRECHEN","CANCEL"),C_PANEL);
+  else if(autoWeighPhase()==AutoPhase::Empty && autoWeighCanRead())button(84,344,230,62,tr("TAG LESEN","READ TAG"),C_BLUE);
   else button(84,344,230,62,tr("WIEGEN","WEIGH"),C_MUTED);
-  button(6,412,308,38,tr("MENUE","MENU"),C_PANEL);
+  if(spoolmanMode()) {
+    button(6,412,151,38,tr("SPULE","SPOOL"),detailsTag().length()?C_BLUE:C_MUTED);
+    button(163,412,151,38,tr("MENUE","MENU"),C_PANEL);
+  } else button(6,412,308,38,tr("MENUE","MENU"),C_PANEL);
   if(spoolmanMode() && spoolmanPending())
     label(String(spoolmanPending())+(spoolmanPending()==1?tr(" Wiegung offen"," weighing pending"):tr(" Wiegungen offen"," weighings pending")),112,458,C_ORANGE);
   screen.setTextSize(1);
@@ -439,9 +463,9 @@ void drawLiveWeight() {
   if(spoolmanMode() && !activeId.length()) {
     // Hinweistext wechselt mit Messwerten und Nullpunkt, nicht nur mit der Phase.
     static int shown=-1;
-    const int state=!sampleFresh()?0:!scaleCalibrated()?3:liveWeight<-20?1:2;
+    const int state=!sampleFresh()?0:!scaleCalibrated()?3:liveWeight<-20?1:autoWeighCanRead()?4:2;
     if(state!=shown) { shown=state;draw();return; }
-    if(autoWeighPhase()==AutoPhase::Search && nfcReady) {
+    if((autoWeighPhase()==AutoPhase::Search || autoWeighPhase()==AutoPhase::Read) && nfcReady) {
       const unsigned left=autoWeighSecondsLeft();
       if(int(left)!=searchShown) {
         searchShown=left;
@@ -452,7 +476,7 @@ void drawLiveWeight() {
       }
     }
   }
-  if(r)drawLive(liveTexts[2],shownWeight(netWeight-r->weight));
+  if(r)drawLive(liveTexts[2],shownWeight(thirdValue(*r,netWeight)));
 }
 
 // Direkter XPT2046-Zugriff: vermeidet, dass eine Bibliothek den LCD-SPI-Bus erneut umbelegt.
@@ -598,7 +622,12 @@ void handleTouch()  {
 }
 void touchAt(int x,int y) {
   if(menuActive()) { menuTouch(x,y);return; }
-  if(!spoolMenu && y>=409) { menuOpen();return; }
+  if(!spoolMenu && y>=409) {
+    const String tag=spoolmanMode() && x<160?detailsTag():String();
+    if(tag.length())menuOpenDetails(tag);
+    else if(!spoolmanMode() || x>=160)menuOpen();
+    return;
+  }
   // Wie beim Zeichnen: Ein unbekannter Tag lässt sich auch vorher zuordnen.
   if(!scaleCalibrated() && !spoolMenu && y>=340 && x>=80 && (findRoll(activeId) || !spoolmanMode() || !activeId.length())) {
     menuOpenCalibrate();
@@ -608,6 +637,11 @@ void touchAt(int x,int y) {
     if(!nfcGivenUp() && x<199)autoWeighSearch();
     else if(sampleFresh())menuOpenSpools("");
     return;
+  }
+  if(spoolmanMode() && scaleCalibrated() && y>=340 && x>=80) {
+    if(autoWeighPhase()==AutoPhase::Read) { autoWeighCancelRead();return; }
+    const bool idle=autoWeighPhase()==AutoPhase::Empty && !activeId.length();
+    if(autoWeighCanRead() && (idle || (autoWeighUnloaded() && (findRoll(activeId) || x>=233)))) { autoWeighRead();return; }
   }
   if(y>=340 && x>=233 && isManualTag(activeId)) { menuOpenSpools("");return; }
   if(!inventoryWritable() && (spoolMenu || x>=80))return;
@@ -673,6 +707,8 @@ void touchAt(int x,int y) {
   }
   if(spoolmanMode()) {
     debugPrintln("[TOUCH] Button: Wiegen (Spoolman)");
+    if(autoWeighUnloaded())return;  // gerade keine Messwerte, nichts zu wiegen
+    if(autoWeighAskEmpty()) { draw();return; }
     if(isManualTag(activeId))buttonPressed(84,344,146,62,tr("SENDEN","SEND"));
     else buttonPressed(84,344,230,62,tr("WIEGEN","WEIGH"));
     spoolmanWeighFromTouch(activeId);

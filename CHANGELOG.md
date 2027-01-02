@@ -4,7 +4,8 @@ All versions are based on the firmware 6.7 by e2mars82. Its own changes are list
 
 | Version | What is new |
 | --- | --- |
-| **spoolman20** | A check mark in the battery symbol shows that the battery is full. While charging, only the flash is shown, because the charge level cannot be measured during that time. |
+| **spoolman21** | **READ TAG** reads a tag without a spool on the scale and never weighs, for example for sealed spools. **SPOOL** shows storage location, print temperatures, remaining filament and last use from Spoolman. A weight below the empty spool is no longer saved automatically, and **WEIGH** asks first. Fixes restarts with many spools; tested with about 200. |
+| spoolman20 | A check mark in the battery symbol shows that the battery is full. While charging, only the flash is shown, because the charge level cannot be measured during that time. |
 | spoolman19 | A flash in the battery symbol shows that the battery is charging. A plug appears instead when USB is connected but the battery is switched off. |
 | spoolman18 | Messages on the settings page are always visible. "Update time now" waits for the time server, and an outdated time no longer stays on the page. |
 | spoolman17 | Clearer text for the time server. |

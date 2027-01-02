@@ -6,6 +6,7 @@ bool menuActive();
 void menuOpen();
 void menuOpenCalibrate();
 void menuOpenSpools(const String &tag);  // Spule für einen unbekannten Tag wählen
+void menuOpenDetails(const String &tag);  // Spoolman-Daten einer Spule
 void menuDraw();
 void menuLive();                         // Messwerte im Menü, etwa alle 250 ms
 void menuTouch(int x,int y);

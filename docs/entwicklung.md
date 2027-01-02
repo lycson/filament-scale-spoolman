@@ -29,14 +29,15 @@ Einmalig im GitHub-Projekt unter **Settings → Pages** als Quelle **GitHub Acti
 | Datei | Aufgabe |
 | --- | --- |
 | `src/Spoolman.cpp` | Verbindung zu Spoolman, Zwischenspeicher für Wiegungen |
-| `src/AutoWeigh.cpp` | automatisches Wiegen und Plausibilitätsprüfung |
+| `src/AutoWeigh.cpp` | automatisches Wiegen, TAG LESEN ohne Rolle und Plausibilitätsprüfung |
 | `src/Charging.cpp` | erkennt an der Akkuspannung, ob geladen wird und ob der Akku voll ist |
-| `src/DisplayMenu.cpp` | Menü, Kalibrieren und Spulenauswahl am Display |
+| `src/DisplayMenu.cpp` | Menü, Kalibrieren, Spulenauswahl und Spulendaten am Display |
 | `src/web/SpoolmanPages.h` | Startseite und Einstellungen für Spoolman |
 | `tools/`, `installer/` | Installationsseite |
 
 - Rollen werden über die Hardware-UID des Tags zugeordnet. Ältere Spoolman-Versionen ohne Tag-Schnittstelle bekommen dafür das Zusatzfeld `nfc_id`. Tags werden nicht beschrieben.
 - Der Zwischenspeicher liegt im Flash und übersteht Stromausfälle. Je Spule zählt die neueste Wiegung, höchstens 100 Spulen.
+- Freien Speicher immer mit `usableHeap()` prüfen. `ESP.getFreeHeap()` zählt rund 33 KB mit, die für Texte und Listen nicht nutzbar sind. Mit 205 Testspulen blieben etwa 55 KB frei, im Tiefpunkt 23 KB.
 - Die Anschlüsse stehen in `boards/E32R35T_E32N35T.h`, alle übrigen Werte in `include/Config.h`.
 
 ## Texte und Sprachen

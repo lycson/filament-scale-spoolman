@@ -63,6 +63,7 @@ String createId()  {
   return "NFC-"+md5.toString();
 }
 Roll* findRoll(const String &id)  {
+  if(spoolmanMode())return spoolmanRoll(id);
   for (auto &r: rolls) if (r.id == id) return &r;
   return nullptr;
 }
