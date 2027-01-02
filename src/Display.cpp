@@ -27,9 +27,19 @@ void drawBattery(int x,int y)  {
   }
   screen.drawRect(x,y,w,10,C_TEXT);
   screen.fillRect(x+w,y+3,2,4,C_TEXT);
-  screen.fillRect(x+1,y+1,(w-2)*p/100,8,p<20?C_RED:C_GREEN);
-  if(power!=PowerState::Charging)return;
-  // Blitz aus zwei Dreiecken, dunkel umrandet, damit er auf Grün lesbar ist.
+  if(power==PowerState::Full) {
+    // Haken, dunkel umrandet wie der Blitz.
+    screen.fillRect(x+1,y+1,w-2,8,C_GREEN);
+    for(int pass=0;pass<2;pass++)for(int i=pass?0:-1;i<(pass?3:4);i++) {
+      const uint16_t c=pass?C_TEXT:C_HEADER;
+      screen.drawLine(x+5,y+3+i,x+9,y+7+i,c);
+      screen.drawLine(x+9,y+7+i,x+17,y-1+i,c);
+    }
+    return;
+  }
+  // Beim Laden misst der ESP32 den Regler, der Füllstand ist dann unbekannt.
+  if(power!=PowerState::Charging) { screen.fillRect(x+1,y+1,(w-2)*p/100,8,p<20?C_RED:C_GREEN);return; }
+  // Blitz aus zwei Dreiecken, dunkel umrandet, damit er sich vom Rahmen abhebt.
   for(int pass=0;pass<5;pass++) {
     const int dx=pass==0?-1:pass==1?1:0,dy=pass==2?-1:pass==3?1:0;
     const uint16_t c=pass==4?C_TEXT:C_HEADER;

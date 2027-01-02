@@ -4,7 +4,8 @@ All versions are based on the firmware 6.7 by e2mars82. Its own changes are list
 
 | Version | What is new |
 | --- | --- |
-| **spoolman19** | A flash in the battery symbol shows that the battery is charging. A plug appears instead when USB is connected but the battery is switched off. |
+| **spoolman20** | A check mark in the battery symbol shows that the battery is full. While charging, only the flash is shown, because the charge level cannot be measured during that time. |
+| spoolman19 | A flash in the battery symbol shows that the battery is charging. A plug appears instead when USB is connected but the battery is switched off. |
 | spoolman18 | Messages on the settings page are always visible. "Update time now" waits for the time server, and an outdated time no longer stays on the page. |
 | spoolman17 | Clearer text for the time server. |
 | spoolman16 | Display, web interface and README are also available in English. The settings page always loads completely. |

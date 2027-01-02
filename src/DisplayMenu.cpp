@@ -408,7 +408,7 @@ void testRoutes() {
   // Spannungen in mV (10 je Sekunde) durch die Ladeerkennung schicken, Antwort ist ein Zustand je Sekunde.
   server.on("/api/test/charge",HTTP_POST,[](AsyncWebServerRequest *q) {
     static ChargeDetector d;
-    if(q->hasArg("state")) { d=ChargeDetector();if(q->arg("state").toInt())d.restore(PowerState(q->arg("state").toInt()),q->arg("volt").toFloat()); }
+    if(q->hasArg("state")) { d=ChargeDetector();if(q->arg("state").toInt())d.restore(PowerState(q->arg("state").toInt()),q->arg("volt").toFloat(),q->arg("level").toFloat()); }
     const String v=q->arg("mv");String out;
     int n=0;
     for(int at=0;at<int(v.length());) {
